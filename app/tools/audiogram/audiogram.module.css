@@ -263,6 +263,16 @@
   border-color: var(--brand);
   box-shadow: 0 0 0 3px rgba(46, 153, 69, 0.15);
 }
+/* iOS gives date inputs an intrinsic width that overflows grid cells. */
+.input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-height: 41px;
+}
+.input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}
 textarea.input {
   resize: vertical;
   min-height: 64px;
@@ -537,12 +547,52 @@ textarea.input {
   font-size: 12.5px;
   color: var(--muted);
 }
+.ready {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  background: var(--brand-tint);
+  border: 1px solid #cfe7d5;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.readyText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 180px;
+  font-size: 13.5px;
+}
+.readyText span {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.readyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.readyActions a {
+  text-decoration: none;
+}
+.readyHint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
 .scaler {
   width: 100%;
   overflow: hidden;
   margin: 0 auto;
 }
 .hiddenOnScreen {
+  display: none;
+}
+.printImage {
   display: none;
 }
 
@@ -880,5 +930,15 @@ textarea.input {
     margin: 0 !important;
     break-after: avoid;
     page-break-after: avoid;
+  }
+  /* Safari path: print the rendered image, sized to fit A4 or US Letter inside Safari's margins. */
+  .root[data-print-image="1"] .scaler {
+    display: none !important;
+  }
+  .root[data-print-image="1"] .printImage {
+    display: block !important;
+    width: 150mm;
+    height: auto;
+    margin: 0 auto;
   }
 }

@@ -10,6 +10,8 @@ export const metadata: Metadata = {
   title: { absolute: "Audiogram Tool — Ralas Speech and Hearing Clinic" },
   description: "Internal staff tool for audiological evaluation reports.",
   robots: { index: false, follow: false },
+  // Stops iOS Safari turning report numbers into links (breaks hydration and prints blue).
+  formatDetection: { telephone: false, date: false, address: false, email: false },
 }
 
 export default function AudiogramPage() {

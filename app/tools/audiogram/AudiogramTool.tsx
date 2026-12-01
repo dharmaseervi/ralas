@@ -38,6 +38,10 @@ export default function AudiogramTool() {
   const ready = useRef(false)
   const scalerRef = useRef<HTMLDivElement>(null)
   const pageRef = useRef<HTMLDivElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const printImgRef = useRef<HTMLImageElement>(null)
+  const [printing, setPrinting] = useState(false)
+  const [readyPdf, setReady] = useState<{ url: string; file: File; canShare: boolean } | null>(null)
 
   useEffect(() => {
     const saved = loadState()
@@ -97,12 +101,70 @@ export default function AudiogramTool() {
     window.scrollTo({ top: 0 })
   }
 
-  const print = () => {
+  const renderReport = async () => {
+    const page = pageRef.current
+    if (!page) throw new Error("Report is not rendered")
+    const { toCanvas } = await import("html-to-image")
+    await document.fonts?.ready
+    const opts = {
+      pixelRatio: 2.5,
+      backgroundColor: "#ffffff",
+      width: page.offsetWidth,
+      height: page.offsetHeight,
+      style: { transform: "none", boxShadow: "none" },
+    }
+    // Safari can drop images on the first foreignObject render; the second pass is reliable.
+    await toCanvas(page, opts)
+    return toCanvas(page, opts)
+  }
+
+  const clearPrintImage = useCallback(() => {
+    if (rootRef.current) delete rootRef.current.dataset.printImage
+    printImgRef.current?.removeAttribute("src")
+  }, [])
+
+  const print = async () => {
     const prev = document.title
     document.title = pdfFileName(s)
-    const restore = () => { document.title = prev; window.removeEventListener("afterprint", restore) }
-    window.addEventListener("afterprint", restore)
+    const restoreTitle = () => { document.title = prev; window.removeEventListener("afterprint", restoreTitle) }
+    window.addEventListener("afterprint", restoreTitle)
+
+    // Safari (and every iOS browser) ignores @page margins and zoom, adds its own margins and URL
+    // line, may use US Letter, and splits tall layouts across pages. A single image always fits.
+    const ua = navigator.userAgent
+    const webkitOnly = /AppleWebKit/.test(ua) && !/Chrome\/|Chromium|Edg\/|OPR\/|Android/.test(ua)
+    const root = rootRef.current, img = printImgRef.current
+    if (webkitOnly && root && img) {
+      setPrinting(true)
+      try {
+        const canvas = await renderReport()
+        img.src = canvas.toDataURL("image/jpeg", 0.92)
+        await img.decode()
+        root.dataset.printImage = "1"
+      } catch (e) {
+        console.error(e)
+        clearPrintImage()
+      } finally {
+        setPrinting(false)
+      }
+    }
     window.print()
+  }
+
+  const closeReady = useCallback(() => {
+    setReady(r => { if (r) URL.revokeObjectURL(r.url); return null })
+  }, [])
+
+  // A PDF or print image built from older data must not be used after the form changes.
+  useEffect(() => { closeReady(); clearPrintImage() }, [s, aud, closeReady, clearPrintImage])
+
+  const sharePdf = async () => {
+    if (!readyPdf) return
+    try {
+      await navigator.share({ files: [readyPdf.file], title: readyPdf.file.name })
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") setPdfError("Sharing isn't available here — use Download or Open instead.")
+    }
   }
 
   const downloadPdf = async () => {
@@ -110,23 +172,28 @@ export default function AudiogramTool() {
     if (!page) return
     setBusy(true)
     setPdfError("")
+    closeReady()
     try {
-      const [{ toCanvas }, { jsPDF }] = await Promise.all([import("html-to-image"), import("jspdf")])
-      await document.fonts?.ready
-      const opts = {
-        pixelRatio: 2.5,
-        backgroundColor: "#ffffff",
-        width: page.offsetWidth,
-        height: page.offsetHeight,
-        style: { transform: "none", boxShadow: "none" },
-      }
-      // Safari can drop images on the first foreignObject render; the second pass is reliable.
-      await toCanvas(page, opts)
-      const canvas = await toCanvas(page, opts)
+      const [canvas, { jsPDF }] = await Promise.all([renderReport(), import("jspdf")])
       const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true })
       pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, (210 * canvas.height) / canvas.width)
       pdf.setProperties({ title: pdfFileName(s), subject: "Audiological evaluation report", creator: "Ralas Speech and Hearing Clinic" })
-      pdf.save(`${pdfFileName(s)}.pdf`)
+      const blob = pdf.output("blob")
+      const file = new File([blob], `${pdfFileName(s)}.pdf`, { type: "application/pdf" })
+      const url = URL.createObjectURL(blob)
+      // Phones can't be relied on to save a script-started download (iOS Safari opens it in place),
+      // so on touch devices the user saves, shares or opens it with a direct tap.
+      if (window.matchMedia("(pointer: coarse)").matches) {
+        setReady({ url, file, canShare: !!navigator.canShare?.({ files: [file] }) })
+      } else {
+        const a = document.createElement("a")
+        a.href = url
+        a.download = file.name
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      }
     } catch (e) {
       console.error(e)
       setPdfError("Could not create the PDF on this device. Use Print and choose “Save as PDF” instead.")
@@ -151,7 +218,7 @@ export default function AudiogramTool() {
   }
 
   return (
-    <div className={css.root}>
+    <div ref={rootRef} className={css.root}>
       <header className={`${css.topbar} ${css.noPrint}`}>
         <div className={css.topbarInner}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -179,7 +246,7 @@ export default function AudiogramTool() {
           </button>
           {tab === "report" && (
             <>
-              <button className={css.btn} onClick={print}>Print</button>
+              <button className={css.btn} onClick={print} disabled={printing}>{printing ? "Preparing…" : "Print"}</button>
               <button className={`${css.btn} ${css.btnPrimary}`} onClick={downloadPdf} disabled={busy}>
                 {busy ? "Preparing PDF…" : "Download PDF"}
               </button>
@@ -512,9 +579,32 @@ export default function AudiogramTool() {
             One A4 page. <b>Download PDF</b> saves it to this device; <b>Print</b> sends it to a printer (or choose “Save as PDF”).
           </p>
           {pdfError && <p className={`${css.check} ${css.checkerror} ${css.noPrint}`}>{pdfError}</p>}
+          {readyPdf && (
+            <div className={`${css.ready} ${css.noPrint}`} role="status">
+              <div className={css.readyText}>
+                <b>PDF ready</b>
+                <span>{readyPdf.file.name}</span>
+              </div>
+              <div className={css.readyActions}>
+                {readyPdf.canShare && (
+                  <button className={`${css.btn} ${css.btnPrimary}`} onClick={sharePdf}>Save or share</button>
+                )}
+                <a className={`${css.btn} ${readyPdf.canShare ? "" : css.btnPrimary}`} href={readyPdf.url} download={readyPdf.file.name}>Download</a>
+                <a className={css.btn} href={readyPdf.url} target="_blank" rel="noopener">Open</a>
+                <button className={css.btn} onClick={closeReady} aria-label="Close">✕</button>
+              </div>
+              {readyPdf.canShare && (
+                <p className={css.readyHint}>
+                  <b>Save or share</b> opens your phone&rsquo;s share menu — Save to Files, WhatsApp, or Print (always one page).
+                </p>
+              )}
+            </div>
+          )}
           <div ref={scalerRef} className={css.scaler}>
             <ReportPage ref={pageRef} s={s} audiologist={aud} />
           </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img ref={printImgRef} alt="" className={css.printImage} />
         </div>
       </main>
     </div>
