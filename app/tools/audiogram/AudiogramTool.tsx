@@ -197,7 +197,7 @@ function drawGraph(
 function calcPTA(ac: Record<number,string>) {
   const pts=[500,1000,2000].map(f=>ac[f]).filter(v=>v!==""&&!isNaN(Number(v))).map(Number)
   if(!pts.length) return null
-  return Math.round(pts.reduce((a,b)=>a+b,0)/pts.length*2)/2
+  return Math.round(pts.reduce((a,b)=>a+b,0)/pts.length)
 }
 
 function classifyHL(pta: number|null) {

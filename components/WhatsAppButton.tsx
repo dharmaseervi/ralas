@@ -12,7 +12,7 @@ export default function WhatsAppButton() {
 
   return (
     <div
-      className="fixed bottom-6 right-5 md:bottom-8 md:right-8 z-[400] flex items-center gap-3"
+      className="fixed bottom-6 right-5 md:bottom-8 md:right-8 z-[400] flex items-center gap-3 print:hidden"
       style={{ pointerEvents: "none" }}
     >
       {/* Tooltip */}
