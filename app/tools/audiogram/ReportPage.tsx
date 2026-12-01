@@ -247,12 +247,12 @@ const ReportPage = forwardRef<HTMLDivElement, Props>(function ReportPage({ s, au
           </div>
         </div>
 
-        <div className={css.footnote}>
+        <div className={css.footnote} data-gap-start>
           PTA: mean of 500, 1000 &amp; 2000 Hz AC thresholds (masked where tested; &ldquo;&gt;&rdquo; includes a no-response). Degree: Clark
           (1981)/ASHA. Symbols: ASHA (1990). NR: no response at the stated maximum output.
         </div>
 
-        <footer className={css.band}>
+        <footer className={css.band} data-gap-end>
           #121, 2nd Floor, 6th &lsquo;C&rsquo; Main Road, Near Sapna Book House, Jayanagar 4th Block, Bangalore – 560011
           <br />
           Email: ralasspeechandhearingclinic@gmail.com &nbsp;|&nbsp; Website: www.ralas.co.in &nbsp;|&nbsp; Mob.: 63666 38452

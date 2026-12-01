@@ -126,10 +126,33 @@ export default function AudiogramTool() {
     printImgRef.current?.removeAttribute("src")
   }, [])
 
+  // The A4 sheet pins the footer to the bottom; for the Safari print image, cut the empty
+  // stretch above the footer so the picture is shorter and can be printed larger.
+  const withoutGap = (canvas: HTMLCanvasElement) => {
+    const page = pageRef.current
+    const start = page?.querySelector<HTMLElement>("[data-gap-start]")
+    const end = page?.querySelector<HTMLElement>("[data-gap-end]")
+    if (!page || !start || !end) return canvas
+    const box = page.getBoundingClientRect()
+    const shown = box.width / page.offsetWidth
+    const r = canvas.width / page.offsetWidth
+    const from = Math.round(((start.getBoundingClientRect().bottom - box.top) / shown + 10) * r)
+    const to = Math.round(((end.getBoundingClientRect().top - box.top) / shown) * r)
+    if (to - from < 4 * r) return canvas
+    const out = document.createElement("canvas")
+    out.width = canvas.width
+    out.height = canvas.height - (to - from)
+    const ctx = out.getContext("2d")
+    if (!ctx) return canvas
+    ctx.drawImage(canvas, 0, 0, canvas.width, from, 0, 0, canvas.width, from)
+    ctx.drawImage(canvas, 0, to, canvas.width, canvas.height - to, 0, from, canvas.width, canvas.height - to)
+    return out
+  }
+
   const preparePrintImage = useCallback(async (isStale: () => boolean = () => false) => {
     const img = printImgRef.current
     if (!img) return false
-    const canvas = await renderReport()
+    const canvas = withoutGap(await renderReport())
     if (isStale()) return false
     img.src = canvas.toDataURL("image/jpeg", 0.92)
     await img.decode()
@@ -145,7 +168,10 @@ export default function AudiogramTool() {
     const ua = navigator.userAgent
     const isWebKit = /AppleWebKit/.test(ua) && !/Chrome\/|Chromium|Edg\/|OPR\/|Android/.test(ua)
     setWebkit(isWebKit)
-    if (rootRef.current && isWebKit) rootRef.current.dataset.webkit = "1"
+    if (rootRef.current && isWebKit) {
+      rootRef.current.dataset.webkit = "1"
+      if (window.matchMedia("(pointer: fine)").matches) rootRef.current.dataset.desktop = "1"
+    }
   }, [])
 
   // Build the print image ahead of time so Cmd+P / File › Print also get it.

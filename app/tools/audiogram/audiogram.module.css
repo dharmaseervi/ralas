@@ -944,8 +944,15 @@ textarea.input {
   }
   .root[data-print-image="1"] .printImage {
     display: block !important;
-    width: 150mm;
+    width: auto;
     height: auto;
+    max-width: 100%;
+    /* vh follows the screen, not the paper, in Safari print, so the cap is in mm: iOS scales its
+       print layout and only ~210mm survives on US Letter; desktop Safari prints at true size. */
+    max-height: 210mm;
     margin: 0 auto;
+  }
+  .root[data-print-image="1"][data-desktop="1"] .printImage {
+    max-height: 235mm;
   }
 }
