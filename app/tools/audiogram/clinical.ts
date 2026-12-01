@@ -113,6 +113,80 @@ export function degree(p: PTA): string {
   return prefix ? prefix + d.charAt(0).toLowerCase() + d.slice(1) : d
 }
 
+const NORMAL_LIMIT = 15 // Clark (1981) / ASHA upper limit of normal, dB HL
+const ABG_LIMIT = 10 // an air-bone gap greater than 10 dB is significant
+
+function degreeName(v: number) {
+  if (v <= 25) return "Slight"
+  if (v <= 40) return "Mild"
+  if (v <= 55) return "Moderate"
+  if (v <= 70) return "Moderately severe"
+  if (v <= 90) return "Severe"
+  return "Profound"
+}
+
+export type Suggestion = { text: string; detail: string; note?: string }
+
+// Degree from the AC PTA; type from the air-bone gap and BC PTA at 500, 1000, 2000 Hz.
+export function suggestDiagnosis(audio: AudioMap, ear: Ear): Suggestion | null {
+  const ac = calcPTA(audio, ear)
+  if (ac.status !== "ok") return null
+  const acText = ac.allNR ? "AC no response at 500–2000 Hz" : `AC PTA ${formatPTA(ac)} dB HL`
+  if (!ac.lowerBound && ac.value <= NORMAL_LIMIT) return { text: "Normal hearing sensitivity", detail: acText }
+
+  const name = degreeName(ac.value)
+  const deg = ac.lowerBound && name !== "Profound" ? `${name} to profound` : name
+
+  const bc = PTA_FREQS.map(f => ({ f, t: trueThreshold(audio, ear, "bc", f) }))
+  const missing = bc.filter(b => !b.t).map(b => b.f)
+  if (missing.length) {
+    return {
+      text: `${deg} hearing loss`,
+      detail: acText,
+      note: `Add BC at ${list(missing)} to suggest the type (conductive, sensorineural or mixed).`,
+    }
+  }
+
+  const bcNR = bc.filter(b => b.t!.nr).map(b => b.f)
+  const bcPta = bc.reduce((a, b) => a + b.t!.db, 0) / bc.length
+  const gap = ac.value - bcPta
+  const gapText =
+    ac.lowerBound && bcNR.length ? "air-bone gap not measurable"
+    : bcNR.length ? `air-bone gap ≤ ${fmtDb(gap)} dB`
+    : ac.lowerBound ? `air-bone gap ≥ ${fmtDb(gap)} dB`
+    : `air-bone gap ${fmtDb(gap)} dB`
+  const detail = `${acText} · BC PTA ${bcNR.length ? "> " : ""}${fmtDb(bcPta)} dB HL · ${gapText}`
+
+  // With a no-response value the true gap is only bounded on one side.
+  let type: "conductive" | "sensorineural" | "mixed" | null
+  if (ac.lowerBound && bcNR.length) type = null
+  else if (bcNR.length) type = gap <= ABG_LIMIT ? "sensorineural" : null
+  else if (ac.lowerBound) type = gap > ABG_LIMIT ? (bcPta <= NORMAL_LIMIT ? "conductive" : "mixed") : null
+  else type = gap <= ABG_LIMIT ? "sensorineural" : bcPta <= NORMAL_LIMIT ? "conductive" : "mixed"
+
+  if (!type) {
+    const where = bcNR.length ? `BC at ${list(bcNR)}` : "AC"
+    return {
+      text: `${deg} hearing loss`,
+      detail,
+      note: `Type not suggested: ${where} reached the audiometer limit with no response, so the air-bone gap can't be measured.`,
+    }
+  }
+
+  // Unmasked BC may come from the other cochlea, so a gap measured with it is unconfirmed.
+  const unmaskedGap = PTA_FREQS.filter(f => {
+    const a = trueThreshold(audio, ear, "ac", f)
+    const b = trueThreshold(audio, ear, "bc", f)
+    return a && b && !b.masked && !b.nr && a.db - b.db > ABG_LIMIT
+  })
+
+  return {
+    text: `${deg} ${type} hearing loss`,
+    detail,
+    note: unmaskedGap.length ? `BC at ${list(unmaskedGap)} is unmasked with an air-bone gap — mask it to confirm the type.` : undefined,
+  }
+}
+
 // Jerger (1970) tympanogram types.
 export const TYMP_TYPES: { value: string; label: string }[] = [
   { value: "A", label: "A — Normal" },

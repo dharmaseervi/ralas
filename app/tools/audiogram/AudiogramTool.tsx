@@ -5,7 +5,7 @@ import AudiogramChart from "./AudiogramChart"
 import ReportPage from "./ReportPage"
 import {
   EAR_NAME, EARS, Ear, FREQS, KINDS, KIND_LABEL, KIND_SHORT, REFLEX_FREQS, TYMP_TYPES, WEBER_FREQS, WEBER_OPTIONS,
-  calcPTA, checkEar, degree, formatPTA, freqLabel, parseThreshold, rowKey,
+  calcPTA, checkEar, degree, formatPTA, freqLabel, parseThreshold, rowKey, suggestDiagnosis,
 } from "./clinical"
 import {
   Audiologist, REFLEX_COLS, StringField, ToolState, WEBER_KEYS, initialState, loadAudiologist, loadState,
@@ -442,14 +442,37 @@ export default function AudiogramTool() {
               <div className={css.cardHead}><span className={css.cardTitle}>Diagnosis &amp; recommendation</span></div>
               <div className={css.cardBody}>
                 <div className={css.grid}>
-                  <label className={`${css.field} ${css.span2}`}>
-                    <span className={css.label} style={{ color: "var(--r)" }}>Diagnosis — right ear</span>
-                    {input("diagR", { placeholder: "e.g. Severe mixed hearing loss" })}
-                  </label>
-                  <label className={`${css.field} ${css.span2}`}>
-                    <span className={css.label} style={{ color: "var(--l)" }}>Diagnosis — left ear</span>
-                    {input("diagL", { placeholder: "e.g. Mild sensorineural hearing loss" })}
-                  </label>
+                  {EARS.map(ear => {
+                    const field = ear === "r" ? "diagR" : "diagL"
+                    const sug = suggestDiagnosis(s.audio, ear)
+                    const applied = !!sug && s[field].trim().toLowerCase() === sug.text.toLowerCase()
+                    return (
+                      <div key={ear} className={`${css.field} ${css.span2}`}>
+                        <label className={css.field}>
+                          <span className={css.label} style={{ color: ear === "r" ? "var(--r)" : "var(--l)" }}>
+                            Diagnosis — {EAR_NAME[ear].toLowerCase()} ear
+                          </span>
+                          {input(field, { placeholder: ear === "r" ? "e.g. Severe mixed hearing loss" : "e.g. Mild sensorineural hearing loss" })}
+                        </label>
+                        <div className={css.suggest}>
+                          {sug ? (
+                            <>
+                              <div className={css.suggestRow}>
+                                <span>Suggested: <b>{sug.text}</b></span>
+                                <button type="button" className={css.suggestBtn} disabled={applied} onClick={() => set(field, sug.text)}>
+                                  {applied ? "Applied" : "Use"}
+                                </button>
+                              </div>
+                              <div className={css.suggestDetail}>{sug.detail}</div>
+                              {sug.note && <div className={css.suggestNote}>{sug.note}</div>}
+                            </>
+                          ) : (
+                            <div className={css.suggestDetail}>Enter AC thresholds at 500, 1K and 2K Hz to get a suggestion.</div>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
                   <label className={`${css.field} ${css.span4}`}>
                     <span className={css.label}>Recommendation</span>
                     <textarea className={css.input} rows={2} value={s.rec} onChange={e => set("rec", e.target.value)} placeholder="e.g. Hearing aid trial, ENT review, follow up" />
@@ -467,7 +490,11 @@ export default function AudiogramTool() {
                     <input className={css.input} value={aud.reg} onChange={e => setAud(a => ({ ...a, reg: e.target.value }))} autoComplete="off" />
                   </label>
                 </div>
-                <p className={css.note}>Audiologist name and RCI number stay saved on this device for every patient.</p>
+                <p className={css.note}>
+                  Suggestions: degree from the AC PTA (Clark 1981 / ASHA); type from the 500–2000 Hz air-bone gap (over 10 dB is
+                  significant) and BC PTA (15 dB HL or better is normal). They are a starting point — confirm clinically.
+                  Audiologist name and RCI number stay saved on this device for every patient.
+                </p>
               </div>
             </section>
 
