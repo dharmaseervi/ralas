@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
+import { usePathname } from "next/navigation"
 
 const WA_NUMBER = "916366638452"
 const WA_MESSAGE = "Hello, I'd like to book an appointment at Ralas Hearing Clinic."
@@ -9,6 +10,9 @@ const WA_LINK = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_MESSAGE
 
 export default function WhatsAppButton() {
   const [hovered, setHovered] = useState(false)
+  const pathname = usePathname()
+
+  if (pathname?.startsWith("/tools")) return null
 
   return (
     <div
