@@ -41,6 +41,8 @@ export default function AudiogramTool() {
   const rootRef = useRef<HTMLDivElement>(null)
   const printImgRef = useRef<HTMLImageElement>(null)
   const [printing, setPrinting] = useState(false)
+  const [webkit, setWebkit] = useState(false)
+  const printReady = useRef(false)
   const [readyPdf, setReady] = useState<{ url: string; file: File; canShare: boolean } | null>(null)
 
   useEffect(() => {
@@ -101,7 +103,7 @@ export default function AudiogramTool() {
     window.scrollTo({ top: 0 })
   }
 
-  const renderReport = async () => {
+  const renderReport = useCallback(async () => {
     const page = pageRef.current
     if (!page) throw new Error("Report is not rendered")
     const { toCanvas } = await import("html-to-image")
@@ -116,12 +118,57 @@ export default function AudiogramTool() {
     // Safari can drop images on the first foreignObject render; the second pass is reliable.
     await toCanvas(page, opts)
     return toCanvas(page, opts)
-  }
+  }, [])
 
   const clearPrintImage = useCallback(() => {
+    printReady.current = false
     if (rootRef.current) delete rootRef.current.dataset.printImage
     printImgRef.current?.removeAttribute("src")
   }, [])
+
+  const preparePrintImage = useCallback(async (isStale: () => boolean = () => false) => {
+    const img = printImgRef.current
+    if (!img) return false
+    const canvas = await renderReport()
+    if (isStale()) return false
+    img.src = canvas.toDataURL("image/jpeg", 0.92)
+    await img.decode()
+    if (isStale()) return false
+    printReady.current = true
+    return true
+  }, [renderReport])
+
+  // Safari (Mac and iOS) ignores @page margins and zoom, adds its own margins and URL line, may use
+  // US Letter, and splits tall layouts across pages — so it prints one pre-rendered image instead.
+  useEffect(() => {
+    // Every iOS browser is WebKit; their UAs never contain "Chrome/" (Chrome on iOS says "CriOS").
+    const ua = navigator.userAgent
+    const isWebKit = /AppleWebKit/.test(ua) && !/Chrome\/|Chromium|Edg\/|OPR\/|Android/.test(ua)
+    setWebkit(isWebKit)
+    if (rootRef.current && isWebKit) rootRef.current.dataset.webkit = "1"
+  }, [])
+
+  // Build the print image ahead of time so Cmd+P / File › Print also get it.
+  useEffect(() => {
+    if (!webkit || tab !== "report") return
+    let cancelled = false
+    const t = setTimeout(() => {
+      preparePrintImage(() => cancelled).catch(e => { if (!cancelled) console.error(e) })
+    }, 400)
+    return () => { cancelled = true; clearTimeout(t) }
+  }, [webkit, tab, s, aud, preparePrintImage])
+
+  useEffect(() => {
+    if (!webkit) return
+    const before = () => {
+      const root = rootRef.current
+      if (!root) return
+      if (printReady.current) root.dataset.printImage = "1"
+      else delete root.dataset.printImage
+    }
+    window.addEventListener("beforeprint", before)
+    return () => window.removeEventListener("beforeprint", before)
+  }, [webkit])
 
   const print = async () => {
     const prev = document.title
@@ -129,18 +176,10 @@ export default function AudiogramTool() {
     const restoreTitle = () => { document.title = prev; window.removeEventListener("afterprint", restoreTitle) }
     window.addEventListener("afterprint", restoreTitle)
 
-    // Safari (and every iOS browser) ignores @page margins and zoom, adds its own margins and URL
-    // line, may use US Letter, and splits tall layouts across pages. A single image always fits.
-    const ua = navigator.userAgent
-    const webkitOnly = /AppleWebKit/.test(ua) && !/Chrome\/|Chromium|Edg\/|OPR\/|Android/.test(ua)
-    const root = rootRef.current, img = printImgRef.current
-    if (webkitOnly && root && img) {
+    if (webkit && !printReady.current) {
       setPrinting(true)
       try {
-        const canvas = await renderReport()
-        img.src = canvas.toDataURL("image/jpeg", 0.92)
-        await img.decode()
-        root.dataset.printImage = "1"
+        await preparePrintImage()
       } catch (e) {
         console.error(e)
         clearPrintImage()
@@ -148,6 +187,7 @@ export default function AudiogramTool() {
         setPrinting(false)
       }
     }
+    if (webkit && printReady.current && rootRef.current) rootRef.current.dataset.printImage = "1"
     window.print()
   }
 

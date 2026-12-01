@@ -931,6 +931,13 @@ textarea.input {
     break-after: avoid;
     page-break-after: avoid;
   }
+  /* Safari before the image is ready: drop the fixed sheet height so less can spill over. */
+  .root[data-webkit="1"] .page {
+    height: auto !important;
+  }
+  .root[data-webkit="1"] .pageInner {
+    min-height: 0 !important;
+  }
   /* Safari path: print the rendered image, sized to fit A4 or US Letter inside Safari's margins. */
   .root[data-print-image="1"] .scaler {
     display: none !important;
