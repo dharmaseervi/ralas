@@ -12,9 +12,11 @@ import css from "./audiogram.module.css"
 const dash = (v: string | undefined) => (v && v.trim() ? v.trim() : "—")
 const shortDegree = (d: string) => d.replace(/ hearing loss$/, "").replace(/^Normal hearing$/, "Normal")
 
-type Props = { s: ToolState; audiologist: Audiologist }
+// "a4": the 210 × 296 mm sheet. "tall": 210 × 309 mm, the shape of A4 inside half-inch margins.
+// "compact": only as tall as its content.
+type Props = { s: ToolState; audiologist: Audiologist; shape?: "a4" | "tall" | "compact" }
 
-const ReportPage = forwardRef<HTMLDivElement, Props>(function ReportPage({ s, audiologist }, ref) {
+const ReportPage = forwardRef<HTMLDivElement, Props>(function ReportPage({ s, audiologist, shape = "a4" }, ref) {
   const innerRef = useRef<HTMLDivElement>(null)
 
   // Guarantees a single A4 sheet: if long free text overflows, shrink the content to fit.
@@ -40,7 +42,11 @@ const ReportPage = forwardRef<HTMLDivElement, Props>(function ReportPage({ s, au
   const ageSex = [s.age.trim(), s.sex].filter(Boolean).join(" / ")
 
   return (
-    <div ref={ref} className={css.page} data-a4-page>
+    <div
+      ref={ref}
+      className={`${css.page} ${shape === "tall" ? css.pageTall : shape === "compact" ? css.pageCompact : ""}`}
+      data-a4-page={shape === "a4" ? "" : undefined}
+    >
       <div ref={innerRef} className={css.pageInner}>
         <header className={css.lh}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -75,7 +81,7 @@ const ReportPage = forwardRef<HTMLDivElement, Props>(function ReportPage({ s, au
           )}
         </div>
 
-        <div className={css.graphs}>
+        <div className={`${css.graphs} ${css.push}`}>
           {EARS.map(e => (
             <div key={e} className={css.panel}>
               <div className={`${css.panelHead} ${e === "r" ? css.panelHeadR : css.panelHeadL}`}>
@@ -108,7 +114,7 @@ const ReportPage = forwardRef<HTMLDivElement, Props>(function ReportPage({ s, au
 
         <div className={css.key}><SymbolKey /></div>
 
-        <div className={`${css.sec} ${css.row2}`}>
+        <div className={`${css.sec} ${css.row2} ${css.push}`}>
           <div>
             <div className={css.secTitle}>PTA &amp; Speech audiometry</div>
             <table className={css.rt}>
@@ -225,7 +231,7 @@ const ReportPage = forwardRef<HTMLDivElement, Props>(function ReportPage({ s, au
           </div>
         )}
 
-        <div className={css.dx}>
+        <div className={`${css.dx} ${css.push}`}>
           <div>
             <div className={css.dxLine}>
               <span className={css.dxLabel} style={{ color: EAR_COLOR.r }}>Diagnosis — Right</span>
@@ -247,12 +253,12 @@ const ReportPage = forwardRef<HTMLDivElement, Props>(function ReportPage({ s, au
           </div>
         </div>
 
-        <div className={css.footnote} data-gap-start>
+        <div className={`${css.footnote} ${css.push}`}>
           PTA: mean of 500, 1000 &amp; 2000 Hz AC thresholds (masked where tested; &ldquo;&gt;&rdquo; includes a no-response). Degree: Clark
           (1981)/ASHA. Symbols: ASHA (1990). NR: no response at the stated maximum output.
         </div>
 
-        <footer className={css.band} data-gap-end>
+        <footer className={css.band}>
           #121, 2nd Floor, 6th &lsquo;C&rsquo; Main Road, Near Sapna Book House, Jayanagar 4th Block, Bangalore – 560011
           <br />
           Email: ralasspeechandhearingclinic@gmail.com &nbsp;|&nbsp; Website: www.ralas.co.in &nbsp;|&nbsp; Mob.: 63666 38452

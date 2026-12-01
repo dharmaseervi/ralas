@@ -42,7 +42,9 @@ export default function AudiogramTool() {
   const printImgRef = useRef<HTMLImageElement>(null)
   const [printing, setPrinting] = useState(false)
   const [webkit, setWebkit] = useState(false)
+  const [desktopSafari, setDesktopSafari] = useState(false)
   const printReady = useRef(false)
+  const printPageRef = useRef<HTMLDivElement>(null)
   const [readyPdf, setReady] = useState<{ url: string; file: File; canShare: boolean } | null>(null)
 
   useEffect(() => {
@@ -103,8 +105,10 @@ export default function AudiogramTool() {
     window.scrollTo({ top: 0 })
   }
 
-  const renderReport = useCallback(async () => {
-    const page = pageRef.current
+  // The capture copies every element's computed size, so a different shape must come from a
+  // copy of the report already laid out in that shape (see the off-screen copy below).
+  const renderReport = useCallback(async (target?: HTMLElement | null) => {
+    const page = target ?? pageRef.current
     if (!page) throw new Error("Report is not rendered")
     const { toCanvas } = await import("html-to-image")
     await document.fonts?.ready
@@ -126,33 +130,10 @@ export default function AudiogramTool() {
     printImgRef.current?.removeAttribute("src")
   }, [])
 
-  // The A4 sheet pins the footer to the bottom; for the Safari print image, cut the empty
-  // stretch above the footer so the picture is shorter and can be printed larger.
-  const withoutGap = (canvas: HTMLCanvasElement) => {
-    const page = pageRef.current
-    const start = page?.querySelector<HTMLElement>("[data-gap-start]")
-    const end = page?.querySelector<HTMLElement>("[data-gap-end]")
-    if (!page || !start || !end) return canvas
-    const box = page.getBoundingClientRect()
-    const shown = box.width / page.offsetWidth
-    const r = canvas.width / page.offsetWidth
-    const from = Math.round(((start.getBoundingClientRect().bottom - box.top) / shown + 10) * r)
-    const to = Math.round(((end.getBoundingClientRect().top - box.top) / shown) * r)
-    if (to - from < 4 * r) return canvas
-    const out = document.createElement("canvas")
-    out.width = canvas.width
-    out.height = canvas.height - (to - from)
-    const ctx = out.getContext("2d")
-    if (!ctx) return canvas
-    ctx.drawImage(canvas, 0, 0, canvas.width, from, 0, 0, canvas.width, from)
-    ctx.drawImage(canvas, 0, to, canvas.width, canvas.height - to, 0, from, canvas.width, canvas.height - to)
-    return out
-  }
-
   const preparePrintImage = useCallback(async (isStale: () => boolean = () => false) => {
     const img = printImgRef.current
-    if (!img) return false
-    const canvas = withoutGap(await renderReport())
+    if (!img || !printPageRef.current) return false
+    const canvas = await renderReport(printPageRef.current)
     if (isStale()) return false
     img.src = canvas.toDataURL("image/jpeg", 0.92)
     await img.decode()
@@ -167,10 +148,12 @@ export default function AudiogramTool() {
     // Every iOS browser is WebKit; their UAs never contain "Chrome/" (Chrome on iOS says "CriOS").
     const ua = navigator.userAgent
     const isWebKit = /AppleWebKit/.test(ua) && !/Chrome\/|Chromium|Edg\/|OPR\/|Android/.test(ua)
+    const desktop = isWebKit && window.matchMedia("(pointer: fine)").matches
     setWebkit(isWebKit)
+    setDesktopSafari(desktop)
     if (rootRef.current && isWebKit) {
       rootRef.current.dataset.webkit = "1"
-      if (window.matchMedia("(pointer: fine)").matches) rootRef.current.dataset.desktop = "1"
+      if (desktop) rootRef.current.dataset.desktop = "1"
     }
   }, [])
 
@@ -671,6 +654,12 @@ export default function AudiogramTool() {
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img ref={printImgRef} alt="" className={css.printImage} />
+          {/* Safari's print image source: desktop fills A4 inside half-inch margins; phones stay compact. */}
+          {webkit && (
+            <div className={css.offscreen} aria-hidden="true">
+              <ReportPage ref={printPageRef} s={s} audiologist={aud} shape={desktopSafari ? "tall" : "compact"} />
+            </div>
+          )}
         </div>
       </main>
     </div>

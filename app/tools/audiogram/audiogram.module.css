@@ -611,7 +611,7 @@ textarea.input {
 }
 .pageInner {
   width: 210mm;
-  min-height: 296mm;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
   padding: 18px 26px 0;
@@ -712,7 +712,7 @@ textarea.input {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  margin-top: 9px;
+  padding-top: 9px;
 }
 .panel {
   border: 1px solid #c9d1d7;
@@ -849,7 +849,7 @@ textarea.input {
   grid-template-columns: 1fr 180px;
   gap: 18px;
   align-items: end;
-  margin-top: 10px;
+  padding-top: 10px;
 }
 .dxLine {
   display: grid;
@@ -883,13 +883,13 @@ textarea.input {
   color: #1b1f24;
 }
 .footnote {
-  margin-top: 8px;
+  padding-top: 8px;
   font-size: 7.5px;
   color: #7a858f;
   line-height: 1.4;
 }
 .band {
-  margin: auto -26px 0;
+  margin: 6px -26px 0;
   background: #2e9945;
   color: #fff;
   text-align: center;
@@ -898,6 +898,29 @@ textarea.input {
   line-height: 1.5;
   padding: 7px 26px 8px;
 }
+/* Spare height on the sheet is shared between these blocks instead of pooling above the footer. */
+.push {
+  margin-top: auto;
+}
+.sec.push {
+  padding-top: 8px;
+}
+/* Off-screen copies used only to render Safari's print image. */
+.pageTall {
+  height: 309mm;
+}
+.pageCompact {
+  height: auto;
+}
+.pageCompact .pageInner {
+  min-height: 0;
+}
+.offscreen {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  pointer-events: none;
+}
 
 /* ───────────── Print: report only, one A4 sheet ───────────── */
 @page {
@@ -905,7 +928,8 @@ textarea.input {
   margin: 0;
 }
 @media print {
-  .noPrint {
+  .noPrint,
+  .offscreen {
     display: none !important;
   }
   .root {
@@ -920,14 +944,21 @@ textarea.input {
   .hiddenOnScreen {
     display: block !important;
   }
+  /* Half-inch margins drawn by us (with @page margin 0 the browser adds no URL/date lines):
+     the sheet is laid out at 210 × 309 mm and zoomed to 184.6 × 271.6 mm, the A4 area
+     inside 12.7 mm margins, so it fills the paper edge to edge within the margins. */
   .scaler {
     height: auto !important;
+    width: auto !important;
     overflow: visible !important;
+    padding-top: 12.7mm;
   }
   .page {
     transform: none !important;
     box-shadow: none !important;
-    margin: 0 !important;
+    margin: 0 auto !important;
+    height: 309mm;
+    zoom: 0.879;
     break-after: avoid;
     page-break-after: avoid;
   }
@@ -952,7 +983,11 @@ textarea.input {
     max-height: 210mm;
     margin: 0 auto;
   }
+  /* Mac Safari: the image is made in the same 210 × 309 shape; 180 mm wide leaves ~half-inch
+     sides and stays on one A4 page even if Safari's header/footer lines are switched on. */
   .root[data-print-image="1"][data-desktop="1"] .printImage {
-    max-height: 235mm;
+    width: 180mm;
+    max-height: none;
+    margin-top: 6mm;
   }
 }
