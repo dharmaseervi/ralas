@@ -595,7 +595,7 @@ export default function AudiogramTool() {
               </div>
               {readyPdf.canShare && (
                 <p className={css.readyHint}>
-                  <b>Save or share</b> opens your phone&rsquo;s share menu — Save to Files, WhatsApp, or Print (always one page).
+                  <b>Save or share</b>{" "}opens your phone&rsquo;s share menu — Save to Files, WhatsApp, or Print (always one page).
                 </p>
               )}
             </div>
