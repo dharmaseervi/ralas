@@ -6,7 +6,7 @@ import {
   EAR_COLOR, EAR_NAME, EARS, Ear, FREQS, KINDS, KIND_SHORT, REFLEX_FREQS, WEBER_FREQS,
   calcPTA, degree, displayThreshold, formatPTA, freqLabel, rowKey, tympDescription,
 } from "./clinical"
-import { Audiologist, ToolState, WEBER_KEYS, formatDate } from "./state"
+import { type Signer, ToolState, WEBER_KEYS, formatDate } from "./state"
 import css from "./audiogram.module.css"
 
 const dash = (v: string | undefined) => (v && v.trim() ? v.trim() : "—")
@@ -14,9 +14,9 @@ const shortDegree = (d: string) => d.replace(/ hearing loss$/, "").replace(/^Nor
 
 // "a4": the 210 × 296 mm sheet. "tall": 210 × 309 mm, the shape of A4 inside half-inch margins.
 // "compact": only as tall as its content.
-type Props = { s: ToolState; audiologist: Audiologist; shape?: "a4" | "tall" | "compact" }
+type Props = { s: ToolState; signer: Signer | null; shape?: "a4" | "tall" | "compact" }
 
-const ReportPage = forwardRef<HTMLDivElement, Props>(function ReportPage({ s, audiologist, shape = "a4" }, ref) {
+const ReportPage = forwardRef<HTMLDivElement, Props>(function ReportPage({ s, signer, shape = "a4" }, ref) {
   const innerRef = useRef<HTMLDivElement>(null)
 
   // Guarantees a single A4 sheet: if long free text overflows, shrink the content to fit.
@@ -247,9 +247,13 @@ const ReportPage = forwardRef<HTMLDivElement, Props>(function ReportPage({ s, au
             </div>
           </div>
           <div className={css.sig}>
+            {signer?.signature && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={signer.signature} alt="" className={css.sigImage} />
+            )}
             <div className={css.sigLine}>Audiologist signature</div>
-            {audiologist.name.trim() && <div style={{ marginTop: 2 }}>{audiologist.name.trim()}</div>}
-            {audiologist.reg.trim() && <div>RCI Reg. No. {audiologist.reg.trim()}</div>}
+            {signer?.name && <div style={{ marginTop: 2 }}>{signer.name}</div>}
+            {signer?.rci_reg && <div>RCI Reg. No. {signer.rci_reg}</div>}
           </div>
         </div>
 

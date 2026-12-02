@@ -8,10 +8,10 @@ import {
   calcPTA, checkEar, degree, formatPTA, freqLabel, parseThreshold, rowKey, suggestDiagnosis,
 } from "./clinical"
 import {
-  Audiologist, REFLEX_COLS, type RecordLink, StringField, ToolState, WEBER_KEYS, hasContent, initialState,
-  loadAudiologist, loadRecord, loadState, mergeState, noRecord, pdfFileName, saveAudiologist, saveRecord, saveState,
+  REFLEX_COLS, type RecordLink, type Signer, StringField, ToolState, WEBER_KEYS, hasContent, initialState,
+  loadRecord, loadState, mergeState, noRecord, pdfFileName, saveRecord, saveState,
 } from "./state"
-import ToolsHeader from "../ToolsHeader"
+import ToolsHeader, { type Me } from "../ToolsHeader"
 import { showDate } from "../patients/format"
 import css from "./audiogram.module.css"
 
@@ -35,7 +35,8 @@ const symptomValue = (key: string, opt: string) => (opt === "+" || opt === "-" ?
 export default function AudiogramTool() {
   const [tab, setTab] = useState<"entry" | "report">("entry")
   const [s, setS] = useState<ToolState>(initialState)
-  const [aud, setAud] = useState<Audiologist>({ name: "", reg: "" })
+  const [signers, setSigners] = useState<Signer[]>([])
+  const [me, setMe] = useState<Me | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
   const [busy, setBusy] = useState(false)
   const [pdfError, setPdfError] = useState("")
@@ -61,7 +62,6 @@ export default function AudiogramTool() {
     const saved = loadState()
     if (saved) setS(saved)
     setRecord(loadRecord())
-    setAud(loadAudiologist())
     ready.current = true
 
     // Links from the Patients pages: ?visit=<id> opens a saved visit, ?patient=<id> starts a new
@@ -71,7 +71,8 @@ export default function AudiogramTool() {
     if (!visitId && !patientId && !fresh) return
     window.history.replaceState(null, "", "/tools/audiogram")
     if (fresh) {
-      setS(initialState())
+      // From an appointment: ?new=1&name=…&phone=… starts the form with those details.
+      setS({ ...initialState(), name: (params.get("name") ?? "").slice(0, 120), phone: (params.get("phone") ?? "").slice(0, 40) })
       setRecord(noRecord())
       return
     }
@@ -105,7 +106,21 @@ export default function AudiogramTool() {
 
   useEffect(() => { if (ready.current) saveState(s) }, [s])
   useEffect(() => { if (ready.current) saveRecord(record) }, [record])
-  useEffect(() => { if (ready.current) saveAudiologist(aud) }, [aud])
+
+  useEffect(() => {
+    fetch("/api/staff/signers")
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (d?.signers) setSigners(d.signers) })
+      .catch(() => {})
+  }, [])
+
+  // A new form is signed by whoever is signed in, if they have a signature on file.
+  useEffect(() => {
+    if (!me || record.visitId || s.audiologistId) return
+    if (signers.some(g => g.id === me.id)) setS(p => (p.audiologistId ? p : { ...p, audiologistId: me.id }))
+  }, [me, signers, record.visitId, s.audiologistId])
+
+  const signer = signers.find(g => g.id === s.audiologistId) ?? null
 
   const snapshot = JSON.stringify(s)
   const dirty = record.savedSnap ? snapshot !== record.savedSnap : hasContent(s)
@@ -276,7 +291,7 @@ export default function AudiogramTool() {
       preparePrintImage(() => cancelled).catch(e => { if (!cancelled) console.error(e) })
     }, 400)
     return () => { cancelled = true; clearTimeout(t) }
-  }, [webkit, tab, s, aud, preparePrintImage])
+  }, [webkit, tab, s, signers, preparePrintImage])
 
   useEffect(() => {
     if (!webkit) return
@@ -316,7 +331,7 @@ export default function AudiogramTool() {
   }, [])
 
   // A PDF or print image built from older data must not be used after the form changes.
-  useEffect(() => { closeReady(); clearPrintImage() }, [s, aud, closeReady, clearPrintImage])
+  useEffect(() => { closeReady(); clearPrintImage() }, [s, signers, closeReady, clearPrintImage])
 
   const sharePdf = async () => {
     if (!readyPdf) return
@@ -379,7 +394,7 @@ export default function AudiogramTool() {
 
   return (
     <div ref={rootRef} className={css.root}>
-      <ToolsHeader active="audiogram" />
+      <ToolsHeader active="audiogram" onMe={setMe} />
 
       <div className={`${css.toolbar} ${css.noPrint}`}>
         <div className={css.toolbarInner}>
@@ -728,18 +743,23 @@ export default function AudiogramTool() {
                     <textarea className={css.input} rows={2} value={s.comments} onChange={e => set("comments", e.target.value)} />
                   </label>
                   <label className={`${css.field} ${css.span2}`}>
-                    <span className={css.label}>Audiologist name</span>
-                    <input className={css.input} value={aud.name} onChange={e => setAud(a => ({ ...a, name: e.target.value }))} autoComplete="off" />
+                    <span className={css.label}>Audiologist (signs the report)</span>
+                    <select className={css.input} value={s.audiologistId} onChange={e => set("audiologistId", e.target.value)}>
+                      <option value="">— No signature —</option>
+                      {signers.map(g => <option key={g.id} value={g.id}>{g.name}{g.rci_reg ? ` · RCI ${g.rci_reg}` : ""}</option>)}
+                      {s.audiologistId && !signer && <option value={s.audiologistId}>Signature no longer available</option>}
+                    </select>
                   </label>
                   <label className={`${css.field} ${css.span2}`}>
-                    <span className={css.label}>RCI reg. no.</span>
-                    <input className={css.input} value={aud.reg} onChange={e => setAud(a => ({ ...a, reg: e.target.value }))} autoComplete="off" />
+                    <span className={css.label}>Next review date</span>
+                    <input className={css.input} type="date" value={s.nextReview} onChange={e => set("nextReview", e.target.value)} />
                   </label>
                 </div>
                 <p className={css.note}>
                   Suggestions: degree from the AC PTA (Clark 1981 / ASHA); type from the 500–2000 Hz air-bone gap (over 10 dB is
                   significant) and BC PTA (15 dB HL or better is normal). They are a starting point — confirm clinically.
-                  Audiologist name and RCI number stay saved on this device for every patient.
+                  {signers.length === 0 && " To sign reports, each audiologist draws their signature once under Staff/Account."}
+                  {" "}The next review date shows on the dashboard when the patient is due.
                 </p>
               </div>
             </section>
@@ -780,14 +800,14 @@ export default function AudiogramTool() {
             </div>
           )}
           <div ref={scalerRef} className={css.scaler}>
-            <ReportPage ref={pageRef} s={s} audiologist={aud} />
+            <ReportPage ref={pageRef} s={s} signer={signer} />
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img ref={printImgRef} alt="" className={css.printImage} />
           {/* Safari's print image source: desktop fills A4 inside half-inch margins; phones stay compact. */}
           {webkit && (
             <div className={css.offscreen} aria-hidden="true">
-              <ReportPage ref={printPageRef} s={s} audiologist={aud} shape={desktopSafari ? "tall" : "compact"} />
+              <ReportPage ref={printPageRef} s={s} signer={signer} shape={desktopSafari ? "tall" : "compact"} />
             </div>
           )}
         </div>

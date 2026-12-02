@@ -1,7 +1,8 @@
 "use client"
 
-import { useCallback, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import ToolsHeader, { type Me } from "../ToolsHeader"
+import SignaturePad from "./SignaturePad"
 import css from "../audiogram/audiogram.module.css"
 
 type StaffRow = { id: string; email: string; name: string; role: "admin" | "staff"; active: boolean }
@@ -30,6 +31,8 @@ export default function StaffPage() {
       setMsg({ ok: false, text: (e as Error).message })
     }
   }, [])
+
+  const notify = useCallback((ok: boolean, text: string) => setMsg({ ok, text }), [])
 
   const onMe = useCallback((m: Me) => {
     setMe(m)
@@ -61,7 +64,8 @@ export default function StaffPage() {
           <p className={`${css.check} ${msg.ok ? css.checkinfo : css.checkerror}`} role="status" style={{ margin: 0 }}>{msg.text}</p>
         )}
 
-        {me && <MyPassword onDone={(ok, text) => setMsg({ ok, text })} />}
+        {me && <MyProfile onDone={notify} />}
+        {me && <MyPassword onDone={notify} />}
 
         {me?.role === "admin" && (
           <>
@@ -86,6 +90,58 @@ export default function StaffPage() {
         )}
       </main>
     </div>
+  )
+}
+
+function MyProfile({ onDone }: { onDone: (ok: boolean, text: string) => void }) {
+  const [rci, setRci] = useState("")
+  const [signature, setSignature] = useState("")
+  const [loaded, setLoaded] = useState(false)
+
+  useEffect(() => {
+    api("/api/staff/me", "GET")
+      .then(d => { setRci(d.profile.rci_reg ?? ""); setSignature(d.profile.signature ?? ""); setLoaded(true) })
+      .catch(e => onDone(false, (e as Error).message))
+  }, [onDone])
+
+  const saveRci = async (e: React.FormEvent) => {
+    e.preventDefault()
+    try {
+      await api("/api/staff/me", "PATCH", { rci_reg: rci })
+      onDone(true, "RCI registration number saved.")
+    } catch (err) {
+      onDone(false, (err as Error).message)
+    }
+  }
+
+  const saveSignature = async (dataUrl: string) => {
+    try {
+      const d = await api("/api/staff/me", "PATCH", { signature: dataUrl })
+      setSignature(d.profile.signature)
+      onDone(true, dataUrl ? "Signature saved. It will print on reports you sign." : "Signature removed.")
+    } catch (err) {
+      onDone(false, (err as Error).message)
+    }
+  }
+
+  if (!loaded) return null
+  return (
+    <section className={css.card}>
+      <div className={css.cardHead}>
+        <span className={css.cardTitle}>My signature for reports</span>
+        <span className={css.cardHint}>Printed with your name and RCI number on reports you sign</span>
+      </div>
+      <div className={css.cardBody}>
+        <SignaturePad value={signature} onSave={saveSignature} />
+        <form onSubmit={saveRci} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "flex-end" }}>
+          <label className={css.field} style={{ flex: "0 1 260px" }}>
+            <span className={css.label}>RCI registration number</span>
+            <input className={css.input} value={rci} onChange={e => setRci(e.target.value)} placeholder="e.g. A12345" autoComplete="off" />
+          </label>
+          <button className={css.btn}>Save RCI number</button>
+        </form>
+      </div>
+    </section>
   )
 }
 

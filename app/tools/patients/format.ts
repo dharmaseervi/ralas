@@ -8,4 +8,9 @@ export function showDate(value: string | null | undefined) {
   return d.toLocaleDateString("en-GB")
 }
 
-export const ageSex = (age?: string, sex?: string) => [age?.trim(), sex].filter(Boolean).join(" / ") || "—"
+export const rupees = (n: number | null | undefined) =>
+  `₹${Number(n ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+
+export const receiptNo = (n: number) => `R-${String(n).padStart(4, "0")}`
+
+export const ageSex =(age?: string, sex?: string) => [age?.trim(), sex].filter(Boolean).join(" / ") || "—"

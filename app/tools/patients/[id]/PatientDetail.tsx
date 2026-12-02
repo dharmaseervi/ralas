@@ -4,7 +4,11 @@ import { useCallback, useEffect, useState } from "react"
 import ToolsHeader, { type Me } from "../../ToolsHeader"
 import css from "../../audiogram/audiogram.module.css"
 import { type AudioMap, EAR_NAME, EARS, calcPTA, degree, formatPTA } from "../../audiogram/clinical"
-import { ageSex, showDate } from "../format"
+import { ageSex, receiptNo, rupees, showDate } from "../format"
+import { type Item, itemTitle } from "../../sales/catalog"
+import { type Appt, STATUS_LABEL, time12 } from "../../appointments/AppointmentsPage"
+
+type BillRow = { id: string; bill_no: number; bill_date: string; items: Item[]; total: number; paid: number; cancelled: boolean }
 
 type Patient = { id: string; op_no: string; name: string; age: string; sex: string; phone: string; address: string; created_at: string }
 type Visit = {
@@ -23,6 +27,8 @@ export default function PatientDetail({ id }: { id: string }) {
   const [visits, setVisits] = useState<Visit[]>([])
   const [error, setError] = useState("")
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+  const [bills, setBills] = useState<BillRow[]>([])
+  const [appts, setAppts] = useState<Appt[]>([])
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/records/patients/${id}`)
@@ -37,6 +43,12 @@ export default function PatientDetail({ id }: { id: string }) {
     }
     setPatient(d.patient)
     setVisits(d.visits)
+    const [b, a] = await Promise.all([
+      fetch(`/api/bills?patient=${id}`).then(x => x.json()).catch(() => ({})),
+      fetch(`/api/appointments?patient=${id}`).then(x => x.json()).catch(() => ({})),
+    ])
+    setBills(b.bills ?? [])
+    setAppts(a.appointments ?? [])
   }, [id])
 
   useEffect(() => { load() }, [load])
@@ -49,8 +61,8 @@ export default function PatientDetail({ id }: { id: string }) {
       setError(d.error ?? "Could not delete the visit.")
       return
     }
-    // Deleting the last visit also removes the patient.
-    if (visits.length === 1) window.location.href = "/tools/patients"
+    // Deleting the last visit removes a patient who has nothing else on file.
+    if (visits.length === 1 && bills.length === 0 && appts.length === 0) window.location.href = "/tools/patients"
     else load()
   }
 
@@ -59,14 +71,16 @@ export default function PatientDetail({ id }: { id: string }) {
       <ToolsHeader active="patients" onMe={setMe} />
       <main className={css.main}>
         <div className={css.pageHead}>
-          {/* Plain links between tools pages on purpose: a full load lets the audiogram's unsaved-changes warning fire. */}
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a href="/tools/patients" className={css.btn} style={{ textDecoration: "none" }}>← All patients</a>
           <div style={{ flex: 1 }} />
           {patient && (
-            <a href={`/tools/audiogram?patient=${patient.id}`} className={`${css.btn} ${css.btnPrimary}`} style={{ textDecoration: "none" }}>
-              New visit for this patient
-            </a>
+            <>
+              <a href={`/tools/appointments?patient=${patient.id}#book`} className={css.btn} style={{ textDecoration: "none" }}>Book appointment</a>
+              <a href={`/tools/sales/new?patient=${patient.id}`} className={css.btn} style={{ textDecoration: "none" }}>New receipt</a>
+              <a href={`/tools/audiogram?patient=${patient.id}`} className={`${css.btn} ${css.btnPrimary}`} style={{ textDecoration: "none" }}>
+                New visit for this patient
+              </a>
+            </>
           )}
         </div>
 
@@ -132,6 +146,46 @@ export default function PatientDetail({ id }: { id: string }) {
               ))}
             </div>
           </section>
+        )}
+
+        {patient && (
+          <div className={css.twoCol} style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" }}>
+            <section className={css.card}>
+              <div className={css.cardHead}><span className={css.cardTitle}>Receipts</span></div>
+              <div className={css.list}>
+                {bills.length === 0 && <div className={css.empty2}>No receipts yet.</div>}
+                {bills.map(b => (
+                  <a key={b.id} href={`/tools/sales/${b.id}`} className={css.listRow} style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }}>
+                    <div className={css.rowMain}>
+                      {receiptNo(b.bill_no)} · {showDate(b.bill_date)}
+                      <div className={css.muted} style={{ fontWeight: 400 }}>{b.items.map(itemTitle).join(", ")}</div>
+                    </div>
+                    <div style={{ textAlign: "right" }}>
+                      <b style={{ textDecoration: b.cancelled ? "line-through" : undefined }}>{rupees(b.total)}</b>
+                      <div>{b.cancelled ? <span className={`${css.badge} ${css.badgeOff}`}>Cancelled</span> : b.total > b.paid ? <span className={css.badgeWarn}>{rupees(b.total - b.paid)} due</span> : <span className={css.badge}>Paid</span>}</div>
+                    </div>
+                  </a>
+                ))}
+              </div>
+            </section>
+            <section className={css.card}>
+              <div className={css.cardHead}><span className={css.cardTitle}>Appointments</span></div>
+              <div className={css.list}>
+                {appts.length === 0 && <div className={css.empty2}>No appointments yet.</div>}
+                {appts.map(a => (
+                  <a key={a.id} href={`/tools/appointments`} className={css.listRow} style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }}>
+                    <div className={css.rowMain}>
+                      {showDate(a.day)} · {time12(a.time)}
+                      <div className={css.muted} style={{ fontWeight: 400 }}>{a.purpose || "—"}</div>
+                    </div>
+                    <span className={a.status === "requested" ? css.badgeWarn : a.status === "cancelled" || a.status === "no_show" ? `${css.badge} ${css.badgeOff}` : css.badge}>
+                      {STATUS_LABEL[a.status] ?? a.status}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          </div>
         )}
       </main>
     </div>

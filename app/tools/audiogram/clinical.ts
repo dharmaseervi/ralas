@@ -116,6 +116,13 @@ export function degree(p: PTA): string {
 const NORMAL_LIMIT = 15 // Clark (1981) / ASHA upper limit of normal, dB HL
 const ABG_LIMIT = 10 // an air-bone gap greater than 10 dB is significant
 
+export const DEGREE_ORDER = ["Normal", "Slight", "Mild", "Moderate", "Moderately severe", "Severe", "Profound"]
+
+// Clark (1981) / ASHA band for a PTA value, matching degree() above.
+export function degreeBand(v: number) {
+  return v <= 15 ? "Normal" : degreeName(v)
+}
+
 function degreeName(v: number) {
   if (v <= 25) return "Slight"
   if (v <= 40) return "Mild"

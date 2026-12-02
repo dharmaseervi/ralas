@@ -30,8 +30,14 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     if (!UUID.test(id)) throw new HttpError(404, "Visit not found.")
     const [gone] = await query<{ patient_id: string }>("delete from visits where id = $1 returning patient_id", [id])
     if (!gone) throw new HttpError(404, "Visit not found.")
-    // A patient left with no visits is removed too, so the list has no empty records.
-    await query("delete from patients p where p.id = $1 and not exists (select 1 from visits v where v.patient_id = p.id)", [gone.patient_id])
+    // A patient left with nothing on file (no visits, receipts or appointments) is removed too.
+    await query(
+      `delete from patients p where p.id = $1
+         and not exists (select 1 from visits v where v.patient_id = p.id)
+         and not exists (select 1 from bills b where b.patient_id = p.id)
+         and not exists (select 1 from appointments a where a.patient_id = p.id)`,
+      [gone.patient_id],
+    )
     return NextResponse.json({ ok: true })
   } catch (e) {
     return errorResponse(e)

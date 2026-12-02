@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Resend } from 'resend';
+import { recordWebsiteBooking } from '@/lib/records/appointments';
 import {
     getIP, rateCheck, bodySizeOk, originAllowed,
     VALID_SERVICES, dateOk, timeOk,
@@ -46,10 +47,6 @@ export async function POST(request: NextRequest) {
         // Rate limit
         if (!rateCheck(getIP(request))) return rateLimited()
 
-        if (!process.env.RESEND_API_KEY) {
-            return NextResponse.json({ message: 'Missing email API key' }, { status: 500 });
-        }
-
         const { firstName, lastName, email, phone, service, date, time, notes, _honeypot } = await request.json();
 
         // Honeypot
@@ -88,6 +85,29 @@ export async function POST(request: NextRequest) {
         }
         if (!timeOk(String(time))) {
             return NextResponse.json({ message: 'Invalid time' }, { status: 400 });
+        }
+
+        // Put the booking in the staff appointments list too. If that works, the visitor is told it
+        // succeeded even when the email fails, so they don't book twice.
+        let recorded = false
+        try {
+            recorded = await recordWebsiteBooking({
+                name: `${String(firstName).trim()} ${String(lastName).trim()}`,
+                phone: normalisePhone(phone),
+                email: String(email).trim(),
+                purpose: serviceLabels[service] ?? String(service),
+                date: String(date),
+                time: String(time).trim(),
+                notes: String(notes || '').trim(),
+            })
+        } catch (e) {
+            console.error('Could not save website booking:', e)
+        }
+
+        if (!process.env.RESEND_API_KEY) {
+            return recorded
+                ? NextResponse.json({ message: 'Booking received' }, { status: 200 })
+                : NextResponse.json({ message: 'Missing email API key' }, { status: 500 });
         }
 
         const fullName = esc(`${firstName} ${lastName}`)
@@ -227,6 +247,7 @@ export async function POST(request: NextRequest) {
 
         if (error) {
             console.error('Resend error:', error);
+            if (recorded) return NextResponse.json({ message: 'Booking received' }, { status: 200 });
             return NextResponse.json({ message: 'Error sending email' }, { status: 500 });
         }
 

@@ -3,6 +3,8 @@ import { Pool, types, type PoolClient, type QueryResultRow } from "pg"
 // Keep DATE columns as "YYYY-MM-DD"; the default turns them into local-midnight Date objects,
 // which shift by a day when serialised in UTC.
 types.setTypeParser(types.builtins.DATE, v => v)
+// Money columns come back as numbers rather than strings.
+types.setTypeParser(types.builtins.NUMERIC, v => Number(v))
 
 // Vercel's Postgres (Neon) integration sets DATABASE_URL; POSTGRES_URL is its older name.
 const connectionString = process.env.DATABASE_URL ?? process.env.POSTGRES_URL
@@ -73,7 +75,68 @@ create table if not exists login_attempts (
 );
 create index if not exists login_attempts_email_idx on login_attempts (email, at desc);
 create index if not exists login_attempts_ip_idx on login_attempts (ip, at desc);
+
+alter table staff add column if not exists rci_reg text not null default '';
+alter table staff add column if not exists signature text not null default '';
+
+create table if not exists stock_items (
+  id uuid primary key default gen_random_uuid(),
+  brand text not null,
+  model text not null,
+  style text not null default '',
+  serial_no text not null default '',
+  price numeric(10, 2) not null default 0,
+  status text not null default 'in_stock' check (status in ('in_stock', 'sold')),
+  bill_id uuid,
+  notes text not null default '',
+  created_by uuid references staff(id),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists stock_serial_uidx on stock_items (lower(serial_no)) where serial_no <> '';
+create index if not exists stock_status_idx on stock_items (status, brand, model);
+
+create sequence if not exists bill_no_seq;
+create table if not exists bills (
+  id uuid primary key default gen_random_uuid(),
+  bill_no integer not null unique default nextval('bill_no_seq'),
+  patient_id uuid references patients(id) on delete set null,
+  patient_name text not null,
+  patient_phone text not null default '',
+  bill_date date not null,
+  items jsonb not null,
+  subtotal numeric(10, 2) not null,
+  discount numeric(10, 2) not null default 0,
+  total numeric(10, 2) not null,
+  paid numeric(10, 2) not null default 0,
+  payments jsonb not null default '[]',
+  notes text not null default '',
+  cancelled boolean not null default false,
+  created_by uuid references staff(id),
+  created_at timestamptz not null default now()
+);
+create index if not exists bills_date_idx on bills (bill_date desc);
+create index if not exists bills_patient_idx on bills (patient_id);
+
+create table if not exists appointments (
+  id uuid primary key default gen_random_uuid(),
+  patient_id uuid references patients(id) on delete set null,
+  name text not null,
+  phone text not null default '',
+  starts_at timestamptz not null,
+  purpose text not null default '',
+  status text not null default 'booked' check (status in ('requested', 'booked', 'arrived', 'done', 'cancelled', 'no_show')),
+  notes text not null default '',
+  source text not null default 'staff' check (source in ('staff', 'website')),
+  created_by uuid references staff(id),
+  created_at timestamptz not null default now()
+);
+create index if not exists appointments_start_idx on appointments (starts_at);
+create index if not exists appointments_patient_idx on appointments (patient_id);
 `
+
+// The clinic works in India time; "today" and calendar days are always IST.
+export const CLINIC_TZ = "Asia/Kolkata"
+export const todayIST = () => new Intl.DateTimeFormat("en-CA", { timeZone: CLINIC_TZ }).format(new Date())
 
 // Tables are created on first use so a fresh database needs no manual setup.
 function ensureSchema() {

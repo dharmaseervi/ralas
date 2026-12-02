@@ -7,7 +7,9 @@ export type Me = { id: string; name: string; email: string; role: "admin" | "sta
 
 // Shared top bar for every staff page. Plain <a> links (full page loads) so the audiogram
 // tool's "unsaved changes" warning can fire when leaving it.
-export default function ToolsHeader({ active, onMe }: { active: "audiogram" | "patients" | "staff"; onMe?: (me: Me) => void }) {
+type Section = "dashboard" | "audiogram" | "patients" | "appointments" | "sales" | "stock" | "staff"
+
+export default function ToolsHeader({ active, onMe }: { active: Section; onMe?: (me: Me) => void }) {
   const [me, setMe] = useState<Me | null>(null)
   const onMeRef = useRef(onMe)
   onMeRef.current = onMe
@@ -51,8 +53,12 @@ export default function ToolsHeader({ active, onMe }: { active: "audiogram" | "p
           <div className={css.topbarSub}>Staff only</div>
         </div>
         <nav className={css.nav}>
+          {link("dashboard", "/tools/dashboard", "Dashboard")}
           {link("audiogram", "/tools/audiogram", "Audiogram")}
           {link("patients", "/tools/patients", "Patients")}
+          {link("appointments", "/tools/appointments", "Appointments")}
+          {link("sales", "/tools/sales", "Sales")}
+          {link("stock", "/tools/stock", "Stock")}
           {link("staff", "/tools/staff", me?.role === "admin" ? "Staff" : "Account")}
         </nav>
         <div className={css.user}>

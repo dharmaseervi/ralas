@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation"
 import css from "../audiogram/audiogram.module.css"
 
 // Only same-site paths under /tools are allowed as the post-login destination.
-const safeNext = (next: string | null) => (next && next.startsWith("/tools/") && !next.startsWith("//") ? next : "/tools/audiogram")
+const safeNext = (next: string | null) => (next && next.startsWith("/tools/") && !next.startsWith("//") ? next : "/tools/dashboard")
 
 export default function LoginForm() {
   const params = useSearchParams()

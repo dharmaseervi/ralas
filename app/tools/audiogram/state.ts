@@ -26,11 +26,13 @@ export interface ToolState {
   tinPitch: string; tinLoud: string; tinRI: string
   thi: string; dhi: string; hhi: string
   diagR: string; diagL: string; rec: string; comments: string
+  audiologistId: string; nextReview: string
 }
 
 export type StringField = { [K in keyof ToolState]: ToolState[K] extends string ? K : never }[keyof ToolState]
 
-export interface Audiologist { name: string; reg: string }
+// The audiologist whose signature prints on the report.
+export interface Signer { id: string; name: string; rci_reg: string; signature: string }
 
 export const today = () => {
   const d = new Date()
@@ -61,11 +63,11 @@ export function initialState(): ToolState {
     tinPitch: "", tinLoud: "", tinRI: "",
     thi: "", dhi: "", hhi: "",
     diagR: "", diagL: "", rec: "", comments: "",
+    audiologistId: "", nextReview: "",
   }
 }
 
 const STATE_KEY = "ralas-audio-v4"
-const AUDIOLOGIST_KEY = "ralas-audiologist"
 
 // Merges saved data over a fresh state so older saves (missing newer fields) still load,
 // and anything of the wrong type is ignored.
@@ -134,19 +136,6 @@ export function hasContent(s: ToolState) {
 
 export function saveState(s: ToolState) {
   try { localStorage.setItem(STATE_KEY, JSON.stringify(s)) } catch {}
-}
-
-export function loadAudiologist(): Audiologist {
-  try {
-    const d = JSON.parse(localStorage.getItem(AUDIOLOGIST_KEY) ?? "{}")
-    return { name: d.name ?? "", reg: d.reg ?? "" }
-  } catch {
-    return { name: "", reg: "" }
-  }
-}
-
-export function saveAudiologist(a: Audiologist) {
-  try { localStorage.setItem(AUDIOLOGIST_KEY, JSON.stringify(a)) } catch {}
 }
 
 export function formatDate(d: string) {

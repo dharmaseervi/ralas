@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { SESSION_COOKIE, readSession } from "@/lib/records/session"
 
 const PUBLIC_TOOL_PATHS = ["/tools/login"]
-const PROTECTED_API = ["/api/records", "/api/staff"]
+const PROTECTED_API = ["/api/records", "/api/staff", "/api/stock", "/api/bills", "/api/appointments", "/api/dashboard"]
 
 // A quick token check only: every protected API also re-checks the account in the database.
 export async function proxy(request: NextRequest) {
