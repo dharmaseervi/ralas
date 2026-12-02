@@ -8,10 +8,14 @@ import {
   calcPTA, checkEar, degree, formatPTA, freqLabel, parseThreshold, rowKey, suggestDiagnosis,
 } from "./clinical"
 import {
-  Audiologist, REFLEX_COLS, StringField, ToolState, WEBER_KEYS, initialState, loadAudiologist, loadState,
-  pdfFileName, saveAudiologist, saveState,
+  Audiologist, REFLEX_COLS, type RecordLink, StringField, ToolState, WEBER_KEYS, hasContent, initialState,
+  loadAudiologist, loadRecord, loadState, mergeState, noRecord, pdfFileName, saveAudiologist, saveRecord, saveState,
 } from "./state"
+import ToolsHeader from "../ToolsHeader"
+import { showDate } from "../patients/format"
 import css from "./audiogram.module.css"
+
+type Match = { id: string; op_no: string; name: string; age: string; sex: string; phone: string; last_visit: string | null }
 
 const SYMPTOM_GROUPS: { label: string; key: string; opts: string[] }[] = [
   { label: "Ear block", key: "Ear Block", opts: ["R", "L", "B"] },
@@ -47,15 +51,118 @@ export default function AudiogramTool() {
   const printPageRef = useRef<HTMLDivElement>(null)
   const [readyPdf, setReady] = useState<{ url: string; file: File; canShare: boolean } | null>(null)
 
+  const [record, setRecord] = useState<RecordLink>(noRecord)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState("")
+  const [matches, setMatches] = useState<Match[] | null>(null)
+  const [opening, setOpening] = useState("")
+
   useEffect(() => {
     const saved = loadState()
     if (saved) setS(saved)
+    setRecord(loadRecord())
     setAud(loadAudiologist())
     ready.current = true
+
+    // Links from the Patients pages: ?visit=<id> opens a saved visit, ?patient=<id> starts a new
+    // visit for that patient, ?new=1 starts a blank form.
+    const params = new URLSearchParams(window.location.search)
+    const visitId = params.get("visit"), patientId = params.get("patient"), fresh = params.get("new")
+    if (!visitId && !patientId && !fresh) return
+    window.history.replaceState(null, "", "/tools/audiogram")
+    if (fresh) {
+      setS(initialState())
+      setRecord(noRecord())
+      return
+    }
+    setOpening(visitId ? "Opening the saved visit…" : "Loading the patient…")
+    ;(async () => {
+      try {
+        const r = await fetch(visitId ? `/api/records/visits/${visitId}` : `/api/records/patients/${patientId}`)
+        const d = await r.json().catch(() => ({}))
+        if (!r.ok) throw new Error(d.error ?? "Could not open the record.")
+        if (visitId) {
+          const loaded = mergeState(d.visit.data)
+          setS(loaded)
+          setRecord({
+            patientId: d.visit.patient_id, visitId, savedSnap: JSON.stringify(loaded),
+            savedAt: d.visit.updated_at, savedBy: d.visit.updated_by_name,
+          })
+          setTab("report")
+        } else {
+          const p = d.patient
+          setS({ ...initialState(), op: p.op_no, name: p.name, age: p.age, sex: p.sex, phone: p.phone, address: p.address })
+          setRecord({ ...noRecord(), patientId: p.id })
+          setTab("entry")
+        }
+        setOpening("")
+      } catch (e) {
+        setOpening("")
+        setSaveError((e as Error).message)
+      }
+    })()
   }, [])
 
   useEffect(() => { if (ready.current) saveState(s) }, [s])
+  useEffect(() => { if (ready.current) saveRecord(record) }, [record])
   useEffect(() => { if (ready.current) saveAudiologist(aud) }, [aud])
+
+  const snapshot = JSON.stringify(s)
+  const dirty = record.savedSnap ? snapshot !== record.savedSnap : hasContent(s)
+
+  // Warn before leaving with work that isn't saved to the records.
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault() }
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn)
+  }, [dirty])
+
+  const save = async (opts: { forceNew?: boolean; patientId?: string } = {}) => {
+    const data = s
+    setSaving(true)
+    setSaveError("")
+    try {
+      const r = await fetch("/api/records/visits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          data,
+          visitId: record.visitId,
+          patientId: opts.patientId ?? record.patientId,
+          forceNew: opts.forceNew === true,
+        }),
+      })
+      const d = await r.json().catch(() => ({}))
+      if (r.status === 401) {
+        setSaveError("Your sign-in has expired. Open a new tab, sign in, then come back and press Save — your form is kept.")
+        return
+      }
+      if (r.status === 409) {
+        setMatches(d.matches)
+        return
+      }
+      if (!r.ok) throw new Error(d.error ?? "Could not save.")
+      setMatches(null)
+      setRecord({ patientId: d.patientId, visitId: d.visitId, savedSnap: JSON.stringify(data), savedAt: d.savedAt, savedBy: d.savedBy })
+    } catch (e) {
+      setSaveError((e as Error).message === "Failed to fetch" ? "No connection — not saved. Your form is kept on this device." : (e as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const saveStatus = opening
+    ? opening
+    : saving
+      ? "Saving…"
+      : record.visitId && !dirty
+        ? `Saved ${record.savedAt ? new Date(record.savedAt).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}${record.savedBy ? ` by ${record.savedBy}` : ""}`
+        : record.visitId
+          ? "Unsaved changes"
+          : hasContent(s)
+            ? record.patientId ? "New visit — not saved yet" : "Not saved yet"
+            : ""
 
   useEffect(() => {
     if (!confirmReset) return
@@ -100,6 +207,9 @@ export default function AudiogramTool() {
   const newPatient = () => {
     if (!confirmReset) { setConfirmReset(true); return }
     setS(initialState())
+    setRecord(noRecord())
+    setMatches(null)
+    setSaveError("")
     setConfirmReset(false)
     setTab("entry")
     window.scrollTo({ top: 0 })
@@ -268,16 +378,7 @@ export default function AudiogramTool() {
 
   return (
     <div ref={rootRef} className={css.root}>
-      <header className={`${css.topbar} ${css.noPrint}`}>
-        <div className={css.topbarInner}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/ralas-logo-mark.png" alt="" className={css.topbarLogo} />
-          <div>
-            <div className={css.topbarTitle}>Ralas Speech and Hearing Clinic</div>
-            <div className={css.topbarSub}>Audiogram report tool · staff only</div>
-          </div>
-        </div>
-      </header>
+      <ToolsHeader active="audiogram" />
 
       <div className={`${css.toolbar} ${css.noPrint}`}>
         <div className={css.toolbarInner}>
@@ -290,13 +391,21 @@ export default function AudiogramTool() {
             </button>
           </div>
           <div className={css.spacer} />
+          {saveStatus && <span className={`${css.saveStatus} ${dirty ? css.saveDirty : ""}`} role="status">{saveStatus}</span>}
+          <button
+            className={`${css.btn} ${dirty ? css.btnPrimary : ""}`}
+            onClick={() => save()}
+            disabled={saving || !!opening || (!dirty && !!record.visitId)}
+          >
+            {saving ? "Saving…" : record.visitId && !dirty ? "Saved" : "Save"}
+          </button>
           <button className={`${css.btn} ${confirmReset ? css.btnDanger : ""}`} onClick={newPatient}>
-            {confirmReset ? "Tap again to clear form" : "New patient"}
+            {confirmReset ? (dirty ? "Not saved — tap again to clear" : "Tap again to clear form") : "New patient"}
           </button>
           {tab === "report" && (
             <>
               <button className={css.btn} onClick={print} disabled={printing}>{printing ? "Preparing…" : "Print"}</button>
-              <button className={`${css.btn} ${css.btnPrimary}`} onClick={downloadPdf} disabled={busy}>
+              <button className={css.btn} onClick={downloadPdf} disabled={busy}>
                 {busy ? "Preparing PDF…" : "Download PDF"}
               </button>
             </>
@@ -305,6 +414,26 @@ export default function AudiogramTool() {
       </div>
 
       <main className={css.main}>
+        {saveError && <p className={`${css.check} ${css.checkerror} ${css.noPrint}`} role="alert" style={{ margin: 0 }}>{saveError}</p>}
+        {matches && (
+          <div className={`${css.matchPanel} ${css.noPrint}`} role="dialog" aria-label="Patient may already be on file">
+            <b>This may be a patient already on file (same OP No. or phone).</b>
+            {matches.map(m => (
+              <div key={m.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+                <span style={{ flex: "1 1 220px" }}>
+                  <b>{m.name}</b> · {m.op_no ? `OP ${m.op_no}` : "no OP No."} · {m.phone || "no phone"} · last visit {showDate(m.last_visit)}
+                </span>
+                <button className={`${css.btn} ${css.btnPrimary}`} onClick={() => save({ patientId: m.id })} disabled={saving}>
+                  Add this visit to {m.name}
+                </button>
+              </div>
+            ))}
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              <button className={css.btn} onClick={() => save({ forceNew: true })} disabled={saving}>No — save as a new patient</button>
+              <button className={css.btn} onClick={() => setMatches(null)}>Cancel</button>
+            </div>
+          </div>
+        )}
         {tab === "entry" && (
           <div className={`${css.noPrint}`} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             {/* ── Patient details ── */}

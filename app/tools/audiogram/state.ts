@@ -67,25 +67,69 @@ export function initialState(): ToolState {
 const STATE_KEY = "ralas-audio-v4"
 const AUDIOLOGIST_KEY = "ralas-audiologist"
 
-// Merges saved data over a fresh state so older saves (missing newer fields) still load.
+// Merges saved data over a fresh state so older saves (missing newer fields) still load,
+// and anything of the wrong type is ignored.
+export function mergeState(d: Record<string, unknown>): ToolState {
+  const base = initialState()
+  const audio = emptyAudio()
+  const srcAudio = (d.audio ?? {}) as Record<string, Record<string, unknown>>
+  for (const k of Object.keys(audio)) {
+    for (const f of Object.keys(audio[k])) {
+      const v = srcAudio[k]?.[f]
+      if (typeof v === "string") audio[k][+f] = v
+    }
+  }
+  const reflex = emptyReflex()
+  const srcReflex = (d.reflex ?? {}) as Record<string, Record<string, unknown>>
+  for (const k of Object.keys(reflex)) {
+    for (const f of Object.keys(reflex[k])) {
+      const v = srcReflex[k]?.[f]
+      if (typeof v === "string") reflex[k][+f] = v
+    }
+  }
+  const merged = { ...base }
+  for (const k of Object.keys(base) as (keyof ToolState)[]) {
+    if (typeof base[k] === "string" && typeof d[k] === "string") (merged[k] as string) = d[k] as string
+  }
+  const symptoms = Array.isArray(d.symptoms) ? d.symptoms.filter((x): x is string => typeof x === "string") : []
+  return { ...merged, audio, reflex, symptoms }
+}
+
 export function loadState(): ToolState | null {
   try {
     const raw = localStorage.getItem(STATE_KEY)
-    if (!raw) return null
-    const d = JSON.parse(raw)
-    const base = initialState()
-    const audio = emptyAudio()
-    for (const k of Object.keys(audio)) Object.assign(audio[k], d.audio?.[k] ?? {})
-    const reflex = emptyReflex()
-    for (const k of Object.keys(reflex)) Object.assign(reflex[k], d.reflex?.[k] ?? {})
-    const merged = { ...base }
-    for (const k of Object.keys(base) as (keyof ToolState)[]) {
-      if (typeof base[k] === "string" && typeof d[k] === "string") (merged[k] as string) = d[k]
-    }
-    return { ...merged, audio, reflex, symptoms: Array.isArray(d.symptoms) ? d.symptoms : [] }
+    return raw ? mergeState(JSON.parse(raw)) : null
   } catch {
     return null
   }
+}
+
+// Which saved record the open form belongs to, and what it looked like when last saved.
+export type RecordLink = {
+  patientId: string | null
+  visitId: string | null
+  savedSnap: string | null
+  savedAt: string | null
+  savedBy: string | null
+}
+export const noRecord = (): RecordLink => ({ patientId: null, visitId: null, savedSnap: null, savedAt: null, savedBy: null })
+const RECORD_KEY = "ralas-audio-record"
+
+export function loadRecord(): RecordLink {
+  try {
+    const d = JSON.parse(localStorage.getItem(RECORD_KEY) ?? "null")
+    return d && typeof d === "object" ? { ...noRecord(), ...d } : noRecord()
+  } catch {
+    return noRecord()
+  }
+}
+
+export function saveRecord(r: RecordLink) {
+  try { localStorage.setItem(RECORD_KEY, JSON.stringify(r)) } catch {}
+}
+
+export function hasContent(s: ToolState) {
+  return !!s.name.trim() || Object.values(s.audio).some(row => Object.values(row).some(v => v.trim()))
 }
 
 export function saveState(s: ToolState) {
