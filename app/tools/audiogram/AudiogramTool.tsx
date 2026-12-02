@@ -205,7 +205,8 @@ export default function AudiogramTool() {
   }, [])
 
   const newPatient = () => {
-    if (!confirmReset) { setConfirmReset(true); return }
+    // Ask for a second tap only when something would be lost.
+    if (dirty && !confirmReset) { setConfirmReset(true); return }
     setS(initialState())
     setRecord(noRecord())
     setMatches(null)
@@ -400,7 +401,7 @@ export default function AudiogramTool() {
             {saving ? "Saving…" : record.visitId && !dirty ? "Saved" : "Save"}
           </button>
           <button className={`${css.btn} ${confirmReset ? css.btnDanger : ""}`} onClick={newPatient}>
-            {confirmReset ? (dirty ? "Not saved — tap again to clear" : "Tap again to clear form") : "New patient"}
+            {confirmReset ? "Not saved — tap again to clear" : "New patient"}
           </button>
           {tab === "report" && (
             <>
