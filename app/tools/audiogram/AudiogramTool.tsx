@@ -13,24 +13,11 @@ import {
 } from "./state"
 import ToolsHeader, { type Me } from "../ToolsHeader"
 import { showDate } from "../patients/format"
+import { SYMPTOM_GROUPS, symptomValue } from "./symptoms"
 import css from "./audiogram.module.css"
 
 type Match = { id: string; op_no: string; name: string; age: string; sex: string; phone: string; last_visit: string | null }
 
-const SYMPTOM_GROUPS: { label: string; key: string; opts: string[] }[] = [
-  { label: "Ear block", key: "Ear Block", opts: ["R", "L", "B"] },
-  { label: "Ear pain", key: "Ear Pain", opts: ["R", "L", "B"] },
-  { label: "Ear discharge", key: "Ear Discharge", opts: ["R", "L", "B"] },
-  { label: "Hearing loss", key: "Hearing Loss", opts: ["R", "L", "B"] },
-  { label: "Tinnitus", key: "Tinnitus", opts: ["R", "L", "B"] },
-  { label: "Aural fullness", key: "Aural Fullness", opts: ["R", "L", "B"] },
-  { label: "Hyperacusis", key: "Hyperacusis", opts: ["R", "L", "B"] },
-  { label: "Trauma", key: "Trauma", opts: ["R", "L", "B"] },
-  { label: "Vertigo", key: "Vertigo", opts: ["+", "-"] },
-  { label: "Difficulty in noise", key: "Speech in Noise", opts: ["+", "-"] },
-  { label: "Difficulty in quiet", key: "Speech in Quiet", opts: ["+", "-"] },
-]
-const symptomValue = (key: string, opt: string) => (opt === "+" || opt === "-" ? `${key}${opt}` : `${key}-${opt}`)
 
 export default function AudiogramTool() {
   const [tab, setTab] = useState<"entry" | "report">("entry")
@@ -418,6 +405,17 @@ export default function AudiogramTool() {
           <button className={`${css.btn} ${confirmReset ? css.btnDanger : ""}`} onClick={newPatient}>
             {confirmReset ? "Not saved — tap again to clear" : "New patient"}
           </button>
+          {hasContent(s) && (
+            <a
+              className={css.btn}
+              style={{ textDecoration: "none" }}
+              href={`/tools/case-history/${record.visitId && !dirty ? record.visitId : "draft"}`}
+              target="_blank"
+              rel="noopener"
+            >
+              Case history sheet
+            </a>
+          )}
           {tab === "report" && (
             <>
               <button className={css.btn} onClick={print} disabled={printing}>{printing ? "Preparing…" : "Print"}</button>
@@ -501,7 +499,7 @@ export default function AudiogramTool() {
             <section className={css.card}>
               <div className={css.cardHead}>
                 <span className={css.cardTitle}>Case history</span>
-                <span className={css.cardHint}>For your records — not printed on the report</span>
+                <span className={css.cardHint}>Not on the audiogram report. Print it with “Case history sheet” in the toolbar</span>
               </div>
               <div className={css.cardBody}>
                 <div className={css.symptoms}>

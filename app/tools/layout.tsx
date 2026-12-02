@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import AppShell from "./AppShell"
 import { Inter, Noto_Sans_Kannada, Space_Grotesk } from "next/font/google"
 
 const sans = Inter({ subsets: ["latin"], variable: "--ag-sans" })
@@ -12,5 +13,5 @@ export const metadata: Metadata = {
 }
 
 export default function ToolsLayout({ children }: { children: React.ReactNode }) {
-  return <div className={`${sans.variable} ${display.variable} ${kannada.variable}`}>{children}</div>
+  return <div className={`${sans.variable} ${display.variable} ${kannada.variable}`}><AppShell>{children}</AppShell></div>
 }

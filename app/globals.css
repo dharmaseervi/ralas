@@ -174,3 +174,23 @@ body {
 
 
 /* Fix calendar day header overflow */
+
+/* Staff portal (/tools): shadcn tokens re-pointed at the clinic's green. */
+.clinic-app {
+  --background: 140 14% 95%;
+  --foreground: 150 18% 10%;
+  --card: 0 0% 100%;
+  --card-foreground: 150 18% 10%;
+  --primary: 136 57% 26%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 140 20% 95%;
+  --secondary-foreground: 150 18% 10%;
+  --muted: 140 14% 94%;
+  --muted-foreground: 150 8% 38%;
+  --accent: 140 30% 94%;
+  --accent-foreground: 136 57% 20%;
+  --border: 150 10% 88%;
+  --input: 150 10% 80%;
+  --ring: 136 50% 40%;
+  --radius: 0.75rem;
+}

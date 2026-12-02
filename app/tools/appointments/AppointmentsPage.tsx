@@ -120,7 +120,7 @@ function ApptRow({ a, showDay, onPatch }: { a: Appt; showDay?: boolean; onPatch:
         {a.notes && <div className={css.muted} style={{ fontWeight: 400, whiteSpace: "pre-wrap" }}>{a.notes}</div>}
       </div>
       <div className={css.hideNarrow}>
-        <select className={css.input} style={{ padding: "6px 8px" }} value={a.status} onChange={e => onPatch(a.id, { status: e.target.value })} aria-label="Status">
+        <select className={css.input} style={{ paddingTop: 6, paddingBottom: 6, minHeight: 0 }} value={a.status} onChange={e => onPatch(a.id, { status: e.target.value })} aria-label="Status">
           {Object.entries(STATUS_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </div>

@@ -133,6 +133,7 @@ export default function PatientDetail({ id }: { id: string }) {
                   </div>
                   <div className={css.rowActions}>
                     <a href={`/tools/audiogram?visit=${v.id}`} className={`${css.btn} ${css.btnPrimary}`} style={{ textDecoration: "none" }}>Open</a>
+                    <a href={`/tools/case-history/${v.id}`} className={css.btn} style={{ textDecoration: "none" }}>Case history</a>
                     {me?.role === "admin" && (confirmDelete === v.id ? (
                       <>
                         <button className={`${css.btn} ${css.btnDanger}`} onClick={() => remove(v.id)}>Delete for good</button>
