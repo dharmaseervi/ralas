@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { ArrowLeft, Printer } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
 import ToolsHeader from "../../ToolsHeader"
+import SheetOutput from "../../SheetOutput"
 import CaseHistorySheet from "../CaseHistorySheet"
 import { type Signer, type ToolState, loadRecord, loadState, mergeState, pdfFileName } from "../../audiogram/state"
 import css from "../../audiogram/audiogram.module.css"
@@ -41,13 +42,6 @@ export default function CaseHistory({ id }: { id: string }) {
     return () => { cancelled = true }
   }, [id])
 
-  const print = () => {
-    const prev = document.title
-    if (s) document.title = pdfFileName(s).replace(/^Audiogram_/, "CaseHistory_")
-    window.addEventListener("afterprint", () => { document.title = prev }, { once: true })
-    window.print()
-  }
-
   const signer = s ? signers.find(x => x.id === s.audiologistId) ?? null : null
   const back = patientId ? `/tools/patients/${patientId}` : "/tools/audiogram"
 
@@ -55,14 +49,23 @@ export default function CaseHistory({ id }: { id: string }) {
     <div className={css.root}>
       <ToolsHeader active="patients" />
       <main className={css.main}>
-        <div className={`${css.chBar} ${css.noPrint}`}>
-          <a className={css.btn} href={back}><ArrowLeft size={15} /> Back</a>
-          <h1 className={css.pageTitle} style={{ margin: "0 auto 0 4px", fontSize: 20 }}>Case history</h1>
-          {s && <button className={`${css.btn} ${css.btnPrimary}`} onClick={print}><Printer size={15} /> Print case history</button>}
-        </div>
         {error && <p className={`${css.check} ${css.checkerror}`} role="alert" style={{ margin: 0 }}>{error}</p>}
         {!s && !error && <p className={css.muted}>Loading…</p>}
-        {s && <CaseHistorySheet s={s} signer={signer} />}
+        {s && (
+          <SheetOutput
+            fileName={pdfFileName(s).replace(/^Audiogram_/, "CaseHistory_")}
+            subject="Case history and audiological findings"
+            version={JSON.stringify([s, signer?.id, signer?.signature?.length])}
+            leading={
+              <>
+                <a className={css.btn} href={back} style={{ textDecoration: "none" }}><ArrowLeft size={15} /> Back</a>
+                <h1 className={css.pageTitle} style={{ margin: "0 0 0 4px", fontSize: 20 }}>Case history</h1>
+              </>
+            }
+          >
+            <CaseHistorySheet s={s} signer={signer} />
+          </SheetOutput>
+        )}
       </main>
     </div>
   )

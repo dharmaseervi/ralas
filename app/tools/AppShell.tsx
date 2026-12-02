@@ -148,7 +148,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <MeContext.Provider value={me}>
-      <div className="clinic-app min-h-screen bg-[#f1f4f2] text-foreground">
+      <div className="clinic-app min-h-screen bg-[#f1f4f2] text-foreground print:block print:min-h-0 print:bg-white">
         {/* Desktop sidebar */}
         <aside
           className={cn(
