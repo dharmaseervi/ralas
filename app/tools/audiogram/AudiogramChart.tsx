@@ -125,7 +125,8 @@ export default function AudiogramChart({ audio, ear }: { audio: AudioMap; ear: E
         Hearing level (dB HL)
       </text>
 
-      {segments(bc).map(([a, b], i) => <Line key={`b${i}`} a={a} b={b} color={color} dashed />)}
+      {/* ASHA (1990): only AC thresholds are joined. A line through the offset BC symbols would sit
+          lower than the AC line on a sloping loss and make BC look worse than AC. */}
       {segments(ac).map(([a, b], i) => <Line key={`a${i}`} a={a} b={b} color={color} dashed={false} />)}
 
       {ac.map((p, i) => (
