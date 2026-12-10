@@ -17,7 +17,7 @@ const LEVELS = Array.from({ length: 14 }, (_, i) => -10 + i * 10)
 const FONT = "Arial, Helvetica, sans-serif"
 // Bone-conduction symbols sit beside the frequency line (right ear to the left, left ear to the right),
 // far enough that the AC circle / cross never hides them.
-const BC_OFFSET = 12
+const BC_OFFSET = 10
 const GAP = 7.5
 
 type Pt = { x: number; y: number; nr: boolean; masked: boolean }
@@ -125,8 +125,8 @@ export default function AudiogramChart({ audio, ear }: { audio: AudioMap; ear: E
         Hearing level (dB HL)
       </text>
 
-      {/* ASHA (1990): only AC thresholds are joined. A line through the offset BC symbols would sit
-          lower than the AC line on a sloping loss and make BC look worse than AC. */}
+      {/* BC symbols joined by a dashed line, as on the clinic's audiometer printouts. */}
+      {segments(bc).map(([a, b], i) => <Line key={`b${i}`} a={a} b={b} color={color} dashed />)}
       {segments(ac).map(([a, b], i) => <Line key={`a${i}`} a={a} b={b} color={color} dashed={false} />)}
 
       {ac.map((p, i) => (
