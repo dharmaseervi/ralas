@@ -1762,3 +1762,14 @@ textarea.input {
 .invSign { width: 70mm; text-align: center; font-size: 11px; }
 .invSignFor { font-size: 10.5px; color: #4a5560; margin-bottom: 34px; }
 .invWatermark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; transform: rotate(-28deg); font-size: 96px; font-weight: 800; letter-spacing: 0.1em; color: rgba(180, 35, 24, 0.13); pointer-events: none; }
+.ptaReset {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: underline dotted;
+}

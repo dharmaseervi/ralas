@@ -25,6 +25,7 @@ export interface ToolState {
   tyLEcv: string; tyLMep: string; tyLSc: string; tyLGrad: string
   tinPitch: string; tinLoud: string; tinRI: string
   thi: string; dhi: string; hhi: string
+  ptaR: string; ptaL: string
   diagR: string; diagL: string; rec: string; comments: string
   audiologistId: string; nextReview: string
 }
@@ -62,6 +63,7 @@ export function initialState(): ToolState {
     tyLEcv: "", tyLMep: "", tyLSc: "", tyLGrad: "",
     tinPitch: "", tinLoud: "", tinRI: "",
     thi: "", dhi: "", hhi: "",
+    ptaR: "", ptaL: "",
     diagR: "", diagL: "", rec: "", comments: "",
     audiologistId: "", nextReview: "",
   }

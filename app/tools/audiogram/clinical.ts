@@ -89,6 +89,21 @@ export function calcPTA(audio: AudioMap, ear: Ear): PTA {
   }
 }
 
+// The PTA shown everywhere: one the audiologist typed ("45", "> 90" or "NR") wins over the
+// calculated three-frequency average. Anything else typed is ignored and the calculation is used.
+export function parseTypedPTA(typed: string | undefined): PTA | null {
+  const t = (typed ?? "").trim()
+  if (!t) return null
+  if (/^nr$/i.test(t)) return { status: "ok", value: 120, lowerBound: true, allNR: true }
+  const m = /^(>\s*)?(\d{1,3}(?:\.\d+)?)$/.exec(t)
+  if (!m || Number(m[2]) > 130) return null
+  return { status: "ok", value: Number(m[2]), lowerBound: !!m[1], allNR: false }
+}
+
+export function ptaFor(audio: AudioMap, ear: Ear, typed?: string): PTA {
+  return parseTypedPTA(typed) ?? calcPTA(audio, ear)
+}
+
 export const fmtDb = (v: number) => (Number.isInteger(v) ? `${v}` : v.toFixed(1))
 
 export function formatPTA(p: PTA): string {

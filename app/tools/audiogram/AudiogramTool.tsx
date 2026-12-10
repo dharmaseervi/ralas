@@ -5,7 +5,7 @@ import AudiogramChart from "./AudiogramChart"
 import ReportPage from "./ReportPage"
 import {
   EAR_NAME, EARS, Ear, FREQS, KINDS, KIND_LABEL, KIND_SHORT, REFLEX_FREQS, TYMP_TYPES, WEBER_FREQS, WEBER_OPTIONS,
-  calcPTA, checkEar, degree, formatPTA, freqLabel, parseThreshold, rowKey, suggestDiagnosis,
+  calcPTA, checkEar, parseTypedPTA, ptaFor, degree, formatPTA, freqLabel, parseThreshold, rowKey, suggestDiagnosis,
 } from "./clinical"
 import {
   REFLEX_COLS, type RecordLink, type Signer, StringField, ToolState, WEBER_KEYS, hasContent, initialState,
@@ -563,7 +563,9 @@ export default function AudiogramTool() {
                           return (
                             <tr key={ear}>
                               <td className={css.rowLabel} style={{ color: ear === "r" ? "var(--r)" : "var(--l)" }}>{EAR_NAME[ear]}</td>
-                              <td style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{formatPTA(calcPTA(s.audio, ear))}</td>
+                              <td>
+                                <PtaCell s={s} ear={ear} onChange={v => set(ear === "r" ? "ptaR" : "ptaL", v)} />
+                              </td>
                               {(["srt", "sds", "mcl", "ucl", "spin"] as const).map(f => {
                                 const field = `${f}${k}` as StringField
                                 return (
@@ -820,7 +822,9 @@ function EarCard({ ear, s, setAudio, onCellKey }: {
   setAudio: (key: string, f: number, val: string) => void
   onCellKey: (e: React.KeyboardEvent<HTMLInputElement>) => void
 }) {
-  const pta = calcPTA(s.audio, ear)
+  const typed = ear === "r" ? s.ptaR : s.ptaL
+  const pta = ptaFor(s.audio, ear, typed)
+  const manual = !!parseTypedPTA(typed)
   const checks = checkEar(s.audio, ear, ear === "r" ? s.srtR : s.srtL)
   const name = EAR_NAME[ear]
 
@@ -830,7 +834,7 @@ function EarCard({ ear, s, setAudio, onCellKey }: {
         <span className={css.cardTitle}>{name} ear — pure tone thresholds</span>
         <span className={css.cardHint}>dB HL · type 105NR for no response</span>
         <span className={css.ptaBadge}>
-          PTA {formatPTA(pta)}{pta.status === "ok" && !pta.allNR ? " dB HL" : ""}{pta.status === "ok" ? ` · ${degree(pta)}` : ""}
+          PTA {formatPTA(pta)}{pta.status === "ok" && !pta.allNR ? " dB HL" : ""}{pta.status === "ok" ? ` · ${degree(pta)}` : ""}{manual ? " (entered)" : ""}
         </span>
       </div>
       <div className={css.cardBody}>
@@ -897,5 +901,34 @@ function EarCard({ ear, s, setAudio, onCellKey }: {
         </div>
       </div>
     </section>
+  )
+}
+
+// PTA is calculated from 500, 1K and 2K Hz; typing a value here replaces it on the report.
+function PtaCell({ s, ear, onChange }: { s: ToolState; ear: Ear; onChange: (v: string) => void }) {
+  const typed = ear === "r" ? s.ptaR : s.ptaL
+  const calc = calcPTA(s.audio, ear)
+  const bad = !!typed.trim() && !parseTypedPTA(typed)
+  const differs = !!typed.trim() && !bad && calc.status === "ok"
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+      <input
+        className={`${css.cell} ${bad ? css.cellBad : ""}`}
+        style={{ fontWeight: 700 }}
+        value={typed}
+        onChange={e => onChange(e.target.value)}
+        placeholder={formatPTA(calc) === "—" ? "" : formatPTA(calc)}
+        inputMode="decimal"
+        autoComplete="off"
+        aria-label={`${EAR_NAME[ear]} PTA (leave blank to calculate)`}
+        title="Leave blank to use the calculated PTA (500, 1K, 2K Hz). Type a number, > 90, or NR to override."
+      />
+      {differs && (
+        <button type="button" className={css.ptaReset} onClick={() => onChange("")} title="Use the calculated PTA">
+          calc {formatPTA(calc)} · reset
+        </button>
+      )}
+      {bad && <span className={css.ptaReset} style={{ color: "var(--err)" }}>number, &gt; 90 or NR</span>}
+    </div>
   )
 }

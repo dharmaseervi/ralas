@@ -1,6 +1,6 @@
 import {
   EARS, EAR_COLOR, EAR_NAME, FREQS, KINDS, KIND_SHORT, REFLEX_FREQS, WEBER_FREQS,
-  calcPTA, degree, displayThreshold, formatPTA, freqLabel, rowKey, tympDescription, type Ear,
+  degree, ptaFor, displayThreshold, formatPTA, freqLabel, rowKey, tympDescription, type Ear,
 } from "../audiogram/clinical"
 import { SYMPTOM_GROUPS, symptomAnswer } from "../audiogram/symptoms"
 import { REFLEX_COLS, type Signer, type ToolState, WEBER_KEYS, formatDate } from "../audiogram/state"
@@ -19,7 +19,7 @@ function Box({ children, on }: { children: React.ReactNode; on?: boolean }) {
 export default function CaseHistorySheet({ s, signer }: { s: ToolState; signer: Signer | null }) {
   const fit = useFitToPage()
   const ageSex = [s.age.trim(), s.sex].filter(Boolean).join(" / ")
-  const pta = { r: calcPTA(s.audio, "r"), l: calcPTA(s.audio, "l") }
+  const pta = { r: ptaFor(s.audio, "r", s.ptaR), l: ptaFor(s.audio, "l", s.ptaL) }
 
   // Threshold rows that have a reading, per ear (at least one so the table is never empty).
   const rows = EARS.flatMap(e => {

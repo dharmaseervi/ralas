@@ -4,7 +4,7 @@ import { forwardRef, useLayoutEffect, useRef } from "react"
 import AudiogramChart, { SymbolKey } from "./AudiogramChart"
 import {
   EAR_COLOR, EAR_NAME, EARS, Ear, FREQS, KINDS, KIND_SHORT, REFLEX_FREQS, WEBER_FREQS,
-  calcPTA, degree, displayThreshold, formatPTA, freqLabel, rowKey, tympDescription,
+  degree, ptaFor, displayThreshold, formatPTA, freqLabel, rowKey, tympDescription,
 } from "./clinical"
 import { type Signer, ToolState, WEBER_KEYS, formatDate } from "./state"
 import css from "./audiogram.module.css"
@@ -29,7 +29,7 @@ const ReportPage = forwardRef<HTMLDivElement, Props>(function ReportPage({ s, si
     if (k < 1) inner.style.transform = `scale(${k})`
   })
 
-  const pta = { r: calcPTA(s.audio, "r"), l: calcPTA(s.audio, "l") }
+  const pta = { r: ptaFor(s.audio, "r", s.ptaR), l: ptaFor(s.audio, "l", s.ptaL) }
   const rows = KINDS.filter(k => EARS.some(e => FREQS.some(f => (s.audio[rowKey(e, k)]?.[f] ?? "").trim())))
   const shownRows = rows.length ? rows : (["ac-u"] as const)
 

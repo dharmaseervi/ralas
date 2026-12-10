@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { CLINIC_TZ, query, todayIST } from "@/lib/records/db"
 import { errorResponse, requireStaff } from "@/lib/records/auth"
-import { type AudioMap, DEGREE_ORDER, EARS, calcPTA, degreeBand, suggestDiagnosis } from "@/app/tools/audiogram/clinical"
+import { type AudioMap, DEGREE_ORDER, EARS, degreeBand, ptaFor, suggestDiagnosis } from "@/app/tools/audiogram/clinical"
 
 const VISIT_DAY = `coalesce(v.visit_date, (v.created_at at time zone '${CLINIC_TZ}')::date)`
 
@@ -99,7 +99,8 @@ export async function GET() {
     const type: Record<string, number> = { Sensorineural: 0, Conductive: 0, Mixed: 0, "Normal hearing": 0, "Not determined": 0 }
     for (const l of latest) {
       const audio = (l.data.audio ?? {}) as AudioMap
-      const ptas = EARS.map(ear => ({ ear, pta: calcPTA(audio, ear) })).filter(x => x.pta.status === "ok")
+      const typed = (ear: string) => (typeof l.data[ear === "r" ? "ptaR" : "ptaL"] === "string" ? (l.data[ear === "r" ? "ptaR" : "ptaL"] as string) : "")
+      const ptas = EARS.map(ear => ({ ear, pta: ptaFor(audio, ear, typed(ear)) })).filter(x => x.pta.status === "ok")
       if (!ptas.length) { degree["No PTA yet"]++; continue }
       const worse = ptas.reduce((a, b) => ((b.pta.status === "ok" ? b.pta.value : 0) > (a.pta.status === "ok" ? a.pta.value : 0) ? b : a))
       if (worse.pta.status !== "ok") continue

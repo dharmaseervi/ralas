@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import ToolsHeader, { type Me } from "../../ToolsHeader"
 import css from "../../audiogram/audiogram.module.css"
-import { type AudioMap, EAR_NAME, EARS, calcPTA, degree, formatPTA } from "../../audiogram/clinical"
+import { type AudioMap, EAR_NAME, EARS, degree, formatPTA, ptaFor } from "../../audiogram/clinical"
 import { ageSex, receiptNo, rupees, showDate } from "../format"
 import { type Item, itemTitle } from "../../sales/catalog"
 import { type Appt, STATUS_LABEL, time12 } from "../../appointments/AppointmentsPage"
@@ -18,7 +18,7 @@ type Visit = {
   updated_at: string
   created_by_name: string | null
   updated_by_name: string | null
-  data: { audio?: AudioMap; diagR?: string; diagL?: string; complaint?: string }
+  data: { audio?: AudioMap; diagR?: string; diagL?: string; ptaR?: string; ptaL?: string; complaint?: string }
 }
 
 export default function PatientDetail({ id }: { id: string }) {
@@ -120,7 +120,7 @@ export default function PatientDetail({ id }: { id: string }) {
                   </div>
                   <div className={css.hideNarrow}>
                     {EARS.map(ear => {
-                      const pta = calcPTA(v.data.audio ?? {}, ear)
+                      const pta = ptaFor(v.data.audio ?? {}, ear, ear === "r" ? v.data.ptaR : v.data.ptaL)
                       const dx = ear === "r" ? v.data.diagR : v.data.diagL
                       return (
                         <div key={ear} className={css.muted}>
