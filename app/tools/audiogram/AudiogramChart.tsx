@@ -19,6 +19,9 @@ const FONT = "Arial, Helvetica, sans-serif"
 // far enough that the AC circle / cross never hides them.
 const BC_OFFSET = 10
 const GAP = 7.5
+// The dashed BC line runs through the frequency lines (not the offset symbols) and a hair above,
+// so where BC equals AC it sits just above the AC line instead of drifting below it on a slope.
+const BC_LIFT = 4
 
 type Pt = { x: number; y: number; nr: boolean; masked: boolean }
 
@@ -89,6 +92,8 @@ export default function AudiogramChart({ audio, ear }: { audio: AudioMap; ear: E
   const color = EAR_COLOR[ear]
   const ac = points(audio, ear, "ac")
   const bc = points(audio, ear, "bc")
+  const bcShift = ear === "r" ? -BC_OFFSET : BC_OFFSET
+  const bcLine = bc.map(p => ({ ...p, x: p.x - bcShift, y: p.y - BC_LIFT }))
 
   return (
     <svg
@@ -126,7 +131,7 @@ export default function AudiogramChart({ audio, ear }: { audio: AudioMap; ear: E
       </text>
 
       {/* BC symbols joined by a dashed line, as on the clinic's audiometer printouts. */}
-      {segments(bc).map(([a, b], i) => <Line key={`b${i}`} a={a} b={b} color={color} dashed />)}
+      {segments(bcLine).map(([a, b], i) => <Line key={`b${i}`} a={a} b={b} color={color} dashed />)}
       {segments(ac).map(([a, b], i) => <Line key={`a${i}`} a={a} b={b} color={color} dashed={false} />)}
 
       {ac.map((p, i) => (
