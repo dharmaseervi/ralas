@@ -15,7 +15,9 @@ const OCTAVES = [125, 250, 500, 1000, 2000, 4000, 8000]
 const MID_OCTAVES = [750, 1500, 3000, 6000]
 const LEVELS = Array.from({ length: 14 }, (_, i) => -10 + i * 10)
 const FONT = "Arial, Helvetica, sans-serif"
-const BC_OFFSET = 8
+// Bone-conduction symbols sit beside the frequency line (right ear to the left, left ear to the right),
+// far enough that the AC circle / cross never hides them.
+const BC_OFFSET = 12
 const GAP = 7.5
 
 type Pt = { x: number; y: number; nr: boolean; masked: boolean }
@@ -126,15 +128,16 @@ export default function AudiogramChart({ audio, ear }: { audio: AudioMap; ear: E
       {segments(bc).map(([a, b], i) => <Line key={`b${i}`} a={a} b={b} color={color} dashed />)}
       {segments(ac).map(([a, b], i) => <Line key={`a${i}`} a={a} b={b} color={color} dashed={false} />)}
 
-      {bc.map((p, i) => (
-        <g key={`bs${i}`}>
-          <Symbol ear={ear} mode="bc" masked={p.masked} cx={p.x} cy={p.y} color={color} />
-          {p.nr && <NoResponseArrow ear={ear} cx={p.x} cy={p.y} color={color} />}
-        </g>
-      ))}
       {ac.map((p, i) => (
         <g key={`as${i}`}>
           <Symbol ear={ear} mode="ac" masked={p.masked} cx={p.x} cy={p.y} color={color} />
+          {p.nr && <NoResponseArrow ear={ear} cx={p.x} cy={p.y} color={color} />}
+        </g>
+      ))}
+      {/* BC drawn last so it is never hidden under an AC symbol. */}
+      {bc.map((p, i) => (
+        <g key={`bs${i}`}>
+          <Symbol ear={ear} mode="bc" masked={p.masked} cx={p.x} cy={p.y} color={color} />
           {p.nr && <NoResponseArrow ear={ear} cx={p.x} cy={p.y} color={color} />}
         </g>
       ))}
