@@ -19,9 +19,10 @@ const FONT = "Arial, Helvetica, sans-serif"
 // far enough that the AC circle / cross never hides them.
 const BC_OFFSET = 10
 const GAP = 7.5
-// The dashed BC line runs through the frequency lines (not the offset symbols) and a hair above,
-// so where BC equals AC it sits just above the AC line instead of drifting below it on a slope.
-const BC_LIFT = 4
+// The dashed BC line joins the upper tips of the BC symbols (the open end, nearest the frequency
+// line), so it touches every symbol and stays on or above the AC line instead of drifting below it.
+const BC_TIP_X = 3.5
+const BC_TIP_Y = 5.5
 
 type Pt = { x: number; y: number; nr: boolean; masked: boolean }
 
@@ -43,25 +44,25 @@ function segments(pts: Pt[]) {
   return segs
 }
 
-function Line({ a, b, color, dashed }: { a: Pt; b: Pt; color: string; dashed: boolean }) {
+function Line({ a, b, color, dashed, gap = GAP }: { a: Pt; b: Pt; color: string; dashed: boolean; gap?: number }) {
   const dx = b.x - a.x, dy = b.y - a.y
   const len = Math.hypot(dx, dy)
-  if (len <= GAP * 2) return null
+  if (len <= gap * 2) return null
   const ux = dx / len, uy = dy / len
   return (
     <line
-      x1={a.x + ux * GAP} y1={a.y + uy * GAP}
-      x2={b.x - ux * GAP} y2={b.y - uy * GAP}
+      x1={a.x + ux * gap} y1={a.y + uy * gap}
+      x2={b.x - ux * gap} y2={b.y - uy * gap}
       stroke={color} strokeWidth={dashed ? 1.3 : 1.6}
       strokeDasharray={dashed ? "4 3" : undefined}
     />
   )
 }
 
-export function Symbol({ ear, mode, masked, cx, cy, color }: {
-  ear: Ear; mode: "ac" | "bc"; masked: boolean; cx: number; cy: number; color: string
+export function Symbol({ ear, mode, masked, cx, cy, color, width = 1.7 }: {
+  ear: Ear; mode: "ac" | "bc"; masked: boolean; cx: number; cy: number; color: string; width?: number
 }) {
-  const common = { fill: "none", stroke: color, strokeWidth: 1.7, strokeLinejoin: "round" as const, strokeLinecap: "round" as const }
+  const common = { fill: "none", stroke: color, strokeWidth: width, strokeLinejoin: "round" as const, strokeLinecap: "round" as const }
   if (mode === "ac" && ear === "r" && !masked) return <circle cx={cx} cy={cy} r={5.2} {...common} fill="#fff" />
   if (mode === "ac" && ear === "l" && !masked) {
     return <path d={`M${cx - 4.6} ${cy - 4.6}L${cx + 4.6} ${cy + 4.6}M${cx + 4.6} ${cy - 4.6}L${cx - 4.6} ${cy + 4.6}`} {...common} />
@@ -92,8 +93,7 @@ export default function AudiogramChart({ audio, ear }: { audio: AudioMap; ear: E
   const color = EAR_COLOR[ear]
   const ac = points(audio, ear, "ac")
   const bc = points(audio, ear, "bc")
-  const bcShift = ear === "r" ? -BC_OFFSET : BC_OFFSET
-  const bcLine = bc.map(p => ({ ...p, x: p.x - bcShift, y: p.y - BC_LIFT }))
+  const bcLine = bc.map(p => ({ ...p, x: p.x + (ear === "r" ? BC_TIP_X : -BC_TIP_X), y: p.y - BC_TIP_Y }))
 
   return (
     <svg
@@ -130,9 +130,11 @@ export default function AudiogramChart({ audio, ear }: { audio: AudioMap; ear: E
         Hearing level (dB HL)
       </text>
 
-      {/* BC symbols joined by a dashed line, as on the clinic's audiometer printouts. */}
-      {segments(bcLine).map(([a, b], i) => <Line key={`b${i}`} a={a} b={b} color={color} dashed />)}
       {segments(ac).map(([a, b], i) => <Line key={`a${i}`} a={a} b={b} color={color} dashed={false} />)}
+      {/* White halo: an AC line passing behind a BC symbol breaks around it instead of turning it into an arrow. */}
+      {bc.map((p, i) => <Symbol key={`bh${i}`} ear={ear} mode="bc" masked={p.masked} cx={p.x} cy={p.y} color="#fff" width={9} />)}
+      {/* BC symbols joined by a dashed line, as on the clinic's audiometer printouts. */}
+      {segments(bcLine).map(([a, b], i) => <Line key={`b${i}`} a={a} b={b} color={color} dashed gap={0} />)}
 
       {ac.map((p, i) => (
         <g key={`as${i}`}>
